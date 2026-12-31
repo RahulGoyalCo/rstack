@@ -1,0 +1,20 @@
+# Explicitly allow only distribution files.
+/*
+!/.gitignore
+!/README.md
+!/LICENSE
+!/skills/
+/skills/*
+!/skills/yearbook/
+/skills/yearbook/*
+!/skills/yearbook/SKILL.md
+!/skills/yearbook/assets/
+!/skills/yearbook/scripts/
+/skills/yearbook/assets/*
+!/skills/yearbook/assets/report.html
+!/skills/yearbook/assets/art.js
+/skills/yearbook/scripts/*
+!/skills/yearbook/scripts/readers.py
+!/skills/yearbook/scripts/yearbook.py
+!/skills/yearbook/scripts/insights.py
+!/skills/yearbook/scripts/model.py

@@ -1,0 +1,950 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:"
+    />
+    <title>Yearbook · @@year@@</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        --ink: #192f2c;
+        --paper: #fcf9f0;
+        --rule: #d8d5c8;
+        --accent: #924323;
+      }
+      body {
+        margin: 0;
+        background: #eeece4;
+        color: var(--ink);
+        font:
+          16px/1.5 Arial,
+          sans-serif;
+      }
+      button,
+      a {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+      }
+      button {
+        background: none;
+        border: 0;
+        padding: 10px 12px;
+      }
+      button:hover,
+      a:hover {
+        color: #994521;
+        background: #cbbea13b;
+      }
+      button:disabled {
+        opacity: 0.35;
+        cursor: default;
+      }
+      :focus-visible {
+        outline: 3px solid #a14420;
+        outline-offset: 3px;
+      }
+      header,
+      footer,
+      .tools,
+      .brand,
+      .nav,
+      .row,
+      .progress,
+      .legend {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      header,
+      footer,
+      .row {
+        justify-content: space-between;
+      }
+      header,
+      footer,
+      main {
+        width: min(92%, 1440px);
+        margin: auto;
+      }
+      header {
+        height: 78px;
+      }
+      footer {
+        min-height: 84px;
+      }
+      .brand {
+        font: bold 28px Georgia;
+        letter-spacing: -1.5px;
+      }
+      .brand svg {
+        width: 34px;
+        height: 34px;
+      }
+      .tools,
+      footer,
+      .row {
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .tools button,
+      .nav button,
+      .primary {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+      }
+      .primary,
+      .nav button:last-child {
+        background: #173833;
+        color: white;
+        border-radius: 30px;
+        padding: 12px 21px;
+        text-decoration: none;
+      }
+      .primary:hover,
+      .nav button:last-child:hover {
+        background: #305a4e;
+        color: white;
+      }
+      svg {
+        width: 18px;
+        height: 18px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.6;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      main {
+        box-shadow:
+          0 12px 30px #3431200c,
+          0 1px 2px #34312020;
+      }
+      section {
+        background: var(--paper);
+        display: none;
+        position: relative;
+        min-height: clamp(570px, calc(100svh - 168px), 950px);
+        overflow: hidden;
+      }
+      section.active {
+        display: flex;
+        animation: enter 0.4s ease-out;
+      }
+      @keyframes enter {
+        from {
+          opacity: 0.6;
+          transform: translateY(5px);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        section.active {
+          animation: none;
+        }
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      dl,
+      dd {
+        margin: 0;
+      }
+      h1,
+      h2,
+      h3,
+      dt {
+        font:
+          normal clamp(48px, 5.4vw, 92px)/1.02 Georgia,
+          serif;
+        letter-spacing: -0.056em;
+        text-wrap: balance;
+      }
+      small,
+      aside,
+      .eyebrow {
+        font:
+          600 12px/1.6 Arial,
+          sans-serif;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+      }
+      .cover {
+        justify-content: center;
+        text-align: center;
+        color: #153734;
+      }
+      canvas {
+        display: block;
+      }
+      .cover canvas {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        inset: 0;
+      }
+      .cover div {
+        position: absolute;
+        top: 10%;
+        width: 100%;
+      }
+      .cover small {
+        letter-spacing: 0.27em;
+      }
+      h1 {
+        font-size: min(15.5vw, 19svh, 200px);
+        line-height: 1.08;
+        letter-spacing: -0.075em;
+        margin: 1.6vh 0;
+      }
+      .cover p {
+        font: italic clamp(22px, 2.1vw, 35px) Georgia; max-width:85%; margin:auto; text-wrap:balance;
+      }
+      .story {
+        align-items: stretch;
+      }
+      .story canvas {
+        width: 43%;
+        min-height: 100%;
+        height: 0;
+        align-self: stretch;
+        position: absolute;
+        inset: 0 auto 0 0;
+      }
+      .copy {
+        width: 57%;
+        margin-left: auto;
+        align-self: center;
+        padding: 6%;
+        overflow-wrap: anywhere;
+      }
+      .chapter {
+        font: italic 19px Georgia;
+        margin-bottom: clamp(26px, 5vh, 70px);
+        opacity: 0.87;
+      }
+      .copy small {
+        color: var(--accent);
+        display: block;
+        margin-bottom: 26px;
+      }
+      .copy p {
+        font: clamp(19px, 1.6vw, 26px)/1.55 Georgia;
+        margin: 26px 0 34px;
+        text-wrap: pretty;
+      }
+      aside {
+        color: #575c51;
+        letter-spacing: 0.075em;
+        border-top: 1px solid #8c8b784d;
+        padding-top: 18px;
+      }
+      .timeline canvas,
+      .learning canvas,
+      .return canvas,
+      .tension canvas,
+      .delegate canvas {
+        left: auto;
+        right: 0;
+      }
+      .timeline .copy,
+      .learning .copy,
+      .return .copy,
+      .tension .copy,
+      .delegate .copy {
+        margin: 0 auto 0 0;
+      }
+      .curiosity canvas,
+      .return canvas,
+      .award canvas {
+        width: 33%;
+        min-height: 76%;
+        top: 12%;
+        left: 6%;
+        border-radius: 50% 50% 0 0;
+      }
+      .return canvas {
+        left: auto;
+        right: 6%;
+      }
+      .pattern,
+      .award,
+      .contrast,
+      .tension {
+        background: #17233c;
+        color: #fff3d9;
+        --accent: #f6c689;
+      }
+      .story[data-chapter="4"] aside {
+        color: #ddd5c6;
+        border-color: #ffffff52;
+      }
+      .letter {
+        background: #f6ebd5;
+      }
+      .letter canvas {
+        width: 100%;
+        min-height: 100%;
+      }
+      .letter .copy {
+        position: relative;
+        margin: 4% auto;
+        width: min(75%, 810px);
+        padding: 4% 6%;
+        background: #fff8e8;
+        box-shadow: 0 14px 45px #341c1855;
+        outline: 1px solid #ba986d;
+        outline-offset: -13px;
+      }
+      .letter h2 {
+        font-style: italic;
+      }
+      .letter p {
+        font-style: italic;
+      }
+      .numbers,
+      .heat,
+      .rhythm {
+        padding: 5% 7%;
+        flex-direction: column;
+        justify-content: center;
+        gap: clamp(30px, 6vh, 70px);
+      }
+      .numbers {
+        background: #153b39;
+        color: #fff3d9;
+      }
+      .numbers h2 {
+        font-style: italic;
+        color: #f5c48b;
+      }
+      dl {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 30px 7%;
+      }
+      dl div {
+        border-top: 1px solid #ffffff50;
+        padding-top: 18px;
+      }
+      dt {
+        font-size: clamp(49px, 6.5vw, 120px);
+        font-variant-numeric: lining-nums;
+        overflow-wrap: anywhere;
+      }
+      dd {
+        margin-top: 8px;
+      }
+      .numbers p,
+      .heat p,
+      .legend {
+        font-size: 14px;
+      }
+      .calendar {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 24px 3%;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        gap: 3px;
+        margin-top: 9px;
+      }
+      .grid i {
+        aspect-ratio: 1;
+        border-radius: 1px;
+        background: #e5e1d4;
+      }
+      .grid .levelX {
+        background: transparent;
+      }
+      .grid .level1 {
+        background: #c46b45;
+      }
+      .grid .level2 {
+        background: #a14420;
+      }
+      .grid .level3 {
+        background: #822f18;
+      }
+      .grid .level4 {
+        background: #4c1b13;
+      }
+      .bars {
+        display: flex;
+        gap: 2%;
+        text-align: center;
+        font-size: 14px;
+      }
+      .bars > div {
+        flex: 1;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .bars > div > div {
+        height: clamp(160px, 32vh, 390px);
+        display: flex;
+        flex-direction: column-reverse;
+        margin-bottom: 10px;
+        background: #eeeade;
+      }
+      .bars strong {
+        display: block;
+      }
+      .legend {
+        flex-wrap: wrap;
+      }
+      .legend i {
+        display: inline-block;
+        width: 12px;
+        height: 12px;
+        margin-right: 8px;
+      }
+      .c0 {
+        background: #225850;
+      }
+      .c1 {
+        background: #d06943;
+      }
+      .c2 {
+        background: #d9a14e;
+      }
+      .c3 {
+        background: #434b72;
+      }
+      .c4 {
+        background: #953750;
+      }
+      .c5 {
+        background: #6494a7;
+      }
+      .c6 {
+        background: #59372f;
+      }
+      .progress {
+        flex: 1;
+        max-width: 32%;
+        gap: 5px;
+      }
+      .progress button {
+        flex: 1;
+        padding: 14px 0;
+      }
+      .progress i {
+        display: block;
+        height: 4px;
+        background: #cccabb;
+      }
+      .progress .seen i {
+        background: #23473f;
+      }
+      .progress .here i {
+        background: #b0512e;
+      }
+      #status {
+        min-width: 28%;
+        font-size: 14px;
+      }
+      .nav {
+        gap: 8px;
+      }
+      .nav button:first-of-type {
+        border: 1px solid #afafa3;
+        border-radius: 50%;
+        height: 43px;
+        width: 43px;
+      }
+      #counter {
+        font: 14px Arial;
+        margin-right: 10px;
+        font-variant-numeric: tabular-nums;
+      }
+      dialog {
+        background: var(--paper);
+        border: none;
+        color: inherit;
+        width: min(94%, 550px);
+        max-height: 92svh;
+        padding: 28px;
+        box-shadow: 0 12px 80px #1416114f;
+      }
+      dialog::backdrop {
+        background: #091c1ab0;
+      }
+      dialog h3 {
+        font-size: 36px;
+      }
+      dialog p,
+      dialog ul {
+        font-size: 14px;
+        margin: 16px 0;
+      }
+      dialog li {
+        margin: 5px 0;
+      }
+      #contents button {
+        width: 100%;
+        text-align: left;
+        display: block;
+        padding: 8px 0;
+      }
+      #contents h4 {
+        margin: 16px 0 4px;
+        color: var(--accent);
+        border-top: 1px solid var(--rule);
+        padding-top: 12px;
+      }
+      #poster {
+        width: 100%;
+        height: 46svh;
+        object-fit: contain;
+        margin-top: 14px;
+      }
+      @media (max-width: 760px) {
+        header,
+        footer,
+        main {
+          width: 94%;
+        }
+        header {
+          height: 64px;
+        }
+        .brand {
+          font-size: 23px;
+          gap: 5px;
+        }
+        .brand svg {
+          width: 26px;
+        }
+        .tools {
+          gap: 1px;
+        }
+        .tools button {
+          padding: 10px;
+        }
+        .tools span {
+          display: none;
+        }
+        section {
+          min-height: max(510px, calc(100svh - 183px));
+        }
+        .cover div {
+          top: 17%;
+        }
+        h1 {
+          font-size: 20.5vw;
+          margin: 20px 0;
+        }
+        .cover small {
+          font-size: 10px;
+          letter-spacing: 0.18em;
+        }
+        .cover p {
+          font-size: 21px;
+        }
+        .story {
+          flex-direction: column;
+        }
+        .story:not(.letter) canvas {
+          position: static;
+          width: 100%;
+          height: clamp(150px, 23svh, 290px);
+          min-height: 0;
+          border-radius: 0;
+        }
+        .story .copy {
+          width: 100%;
+          margin: auto;
+          padding: 26px 7%;
+        }
+        .chapter {
+          font-size: 16px;
+          margin-bottom: 14px;
+        }
+        .copy small {
+          margin-bottom: 10px;
+        }
+        h2 {
+          font-size: clamp(36px, 9vw, 58px);
+        }
+        .copy p {
+          font-size: 18px;
+          margin: 16px 0 20px;
+        }
+        aside {
+          font-size: 10px;
+        }
+        .letter .copy {
+          width: 87%;
+          margin: 10% auto;
+          padding: 36px 8%;
+        }
+        .numbers,
+        .heat,
+        .rhythm {
+          padding: 8% 6%;
+          gap: 22px;
+        }
+        .calendar {
+          grid-template-columns: repeat(3, 1fr);
+          gap: 10px 6%;
+          font-size: 12px;
+        }
+        .grid {
+          gap: 2px;
+          margin-top: 3px;
+        }
+        dt {
+          font-size: clamp(30px, 10vw, 52px);
+        }
+        dd {
+          font-size: 14px;
+        }
+        .bars {
+          font-size: 10px;
+          gap: 1%;
+        }
+        .legend {
+          font-size: 12px;
+        }
+        footer {
+          flex-wrap: wrap;
+          gap: 0;
+          padding: 8px 0 14px;
+        }
+        .progress {
+          order: -1;
+          flex-basis: 100%;
+          max-width: none;
+        }
+        #status {
+          min-width: 0;
+          max-width: 49%;
+          font-size: 12px;
+        }
+        .nav {
+          gap: 5px;
+        }
+        .nav button:last-child {
+          padding: 11px 14px;
+        }
+        #counter {
+          font-size: 12px;
+          margin-right: 3px;
+        }
+      }
+      @page {
+        size: A4 landscape;
+        margin: 0;
+      }
+      @media print {
+        * {
+          print-color-adjust: exact;
+          -webkit-print-color-adjust: exact;
+        }
+        header,
+        footer,
+        dialog {
+          display: none !important;
+        }
+        main {
+          width: 100%;
+          box-shadow: none;
+        }
+        section,
+        section.active {
+          display: flex;
+          min-height: 100vh;
+          break-before: page;
+          animation: none;
+        }
+        section:first-child {
+          break-before: auto;
+        }
+        h2 {
+          font-size: 50px;
+        }
+        .copy p {
+          font-size: 20px;
+        }
+        .copy {
+          padding: 5%;
+        }
+        .grid i {
+          max-height: 16px;
+        }
+      }
+      .annual{flex-direction:column;justify-content:center;padding:4% 6%;gap:20px}
+      .annual h2{font-size:clamp(32px,4vw,64px)}
+      .annual>p{font:clamp(16px,1.4vw,22px)/1.45 Georgia;max-width:78ch}
+      .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:18px 3%}
+      .tiles div{border-top:1px solid #c0b7a3;padding:10px 0}
+      .tiles small{color:var(--accent)}
+      .tiles p{font:clamp(16px,1.45vw,24px)/1.15 Georgia;overflow-wrap:anywhere;margin:5px 0}
+      @media screen and (max-width:760px){.tiles{grid-template-columns:1fr 1fr;gap:4px 6%}.annual{padding:8% 6%}}
+      @media print{.annual>p{font-size:16px}.tiles p{font-size:18px}}
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path
+            d="M16 9Q10 4 2 6v19q8-2 14 3 6-5 14-3V6q-8-2-14 3v19M6 10l6 2m-6 3 6 2m14-7-6 2m6 3-6 2"
+          />
+        </svg>
+        Yearbook
+      </div>
+      <div class="tools">
+        <button id="index" aria-label="Chapters">
+          <svg viewBox="0 0 20 20">
+            <path d="M7 5h11M7 10h11M7 15h11M2 5h1M2 10h1M2 15h1" />
+          </svg>
+          <span>Chapters</span>
+        </button>
+        <button id="print" aria-label="Print">
+          <svg viewBox="0 0 20 20">
+            <path d="M5 7V2h10v5M5 15H2V7h16v8h-3M5 12h10v6H5z" />
+          </svg>
+          <span>Print</span>
+        </button>
+        <button id="export" class="primary" aria-label="Preview share card">
+          <svg viewBox="0 0 20 20">
+            <path d="M10 13V2m-4 4 4-4 4 4M3 11v7h14v-7" />
+          </svg>
+          <span>Share card</span>
+        </button>
+      </div>
+    </header>
+    <noscript>
+      Open the Markdown edition for a text version. This book needs JavaScript
+      for navigation and illustrations.
+    </noscript>
+    <main>@@pages@@</main>
+    <footer>
+      <div id="status" aria-live="polite"></div>
+      <div class="progress"></div>
+      <div class="nav">
+        <span id="counter"></span>
+        <button id="prev" aria-label="Previous card">←</button>
+        <button id="next">Begin →</button>
+      </div>
+    </footer>
+    <dialog id="menu">
+      <div class="row">
+        <h3>Chapters</h3>
+        <button aria-label="Close" autofocus>✕</button>
+      </div>
+      <div id="contents"></div>
+      <details>
+        <summary>Sources and coverage</summary>
+        <p>@@coverage@@</p>
+        <ul>
+          @@sources@@
+        </ul>
+        <p>@@disclaimer@@</p>
+      </details>
+    </dialog>
+    <dialog id="share">
+      <div class="row">
+        <h3>Share preview</h3>
+        <button aria-label="Close" autofocus>✕</button>
+      </div>
+      <img
+        id="poster" alt="Share preview"
+        width="1080"
+        height="1350"
+        aria-label="Share image"
+      >
+      <label id="optin" hidden><input type="checkbox" id="personal"> Include my suggested personal caption</label>
+      <p id="privacy"></p>
+      <div class="row"><a class="primary" id="save">Save PNG</a></div>
+    </dialog>
+    <script>
+      const editionSeed=@@seed@@;
+      @@art@@
+      const $ = (s) => document.querySelector(s),
+        pages = [...document.querySelectorAll("section")],
+        titles = @@chapters@@,
+        cards = @@public@@;
+      let current = 0;
+      const pad = (n) => String(n).padStart(2, "0");
+      function paint(i, force = false) {
+        const canvas = pages[i].querySelector("canvas");
+        if (!canvas) return;
+        const { width, height } = canvas.getBoundingClientRect();
+        if (!force && !width) return;
+        // Beforeprint can fire before the browser lays out hidden pages.
+        const printWidth = pages[i].matches(".cover,.letter") ? 1
+          : pages[i].matches(".curiosity,.return,.award") ? .33/.76 : .43;
+        const ratio = force ? (297/210)*printWidth : width && height ? width / height : 1;
+        const h = Math.min(
+            Math.floor(2800 / ratio),
+            force ? 960 : Math.min(1600, Math.round(height * 2)),
+          ),
+          w = Math.max(1, Math.round(h * ratio));
+        if (canvas.dataset.drawn === w + "-" + h) return;
+        canvas.width = w;
+        canvas.height = h;
+        landscape(canvas, cards[i][0], i, i ? "plate" : "cover");
+        canvas.dataset.drawn = w + "-" + h;
+      }
+      function go(i) {
+        current = Math.max(0, Math.min(pages.length - 1, i));
+        pages.forEach((p, k) => p.classList.toggle("active", k === current));
+        paint(current);
+        const ch = cards[current][0];
+        $("#counter").textContent =
+          pad(current + 1) + " / " + pad(pages.length);
+        $("#status").textContent = pad(ch) + "   ·   " + titles[ch - 1];
+        $("#prev").disabled = !current;
+        $("#next").textContent = !current
+          ? "Begin →"
+          : current === pages.length - 1
+            ? "Cover ↺"
+            : "Next →";
+        document.querySelectorAll(".progress button").forEach((b, k) => {
+          b.className = k < current ? "seen" : k === current ? "here" : "";
+          b.setAttribute("aria-current", k === current ? "page" : "false");
+        });
+        window.scrollTo(0, 0);
+      }
+      let last = 0;
+      cards.forEach(([ch, topic], i) => {
+        if (last !== ch) {
+          const h = document.createElement("h4");
+          h.textContent = pad(ch) + " · " + titles[ch - 1];
+          $("#contents").append(h);
+          last = ch;
+        }
+        const b = document.createElement("button");
+        b.textContent = pad(i + 1) + "   " + topic;
+        b.onclick = () => {
+          $("#menu").close();
+          go(i);
+        };
+        $("#contents").append(b);
+        const dot = document.createElement("button");
+        dot.innerHTML = "<i></i>";
+        dot.title = topic;
+        dot.setAttribute("aria-label", topic);
+        dot.onclick = () => go(i);
+        $(".progress").append(dot);
+      });
+      $("#index").onclick = () => $("#menu").showModal();
+      document
+        .querySelectorAll("dialog")
+        .forEach((d) => (d.querySelector("button").onclick = () => d.close()));
+      $("#next").onclick = () => go((current + 1) % pages.length);
+      $("#prev").onclick = () => go(current - 1);
+      $("#print").onclick = () => window.print();
+      window.onbeforeprint = () => pages.forEach((_, i) => paint(i, true));
+      window.onafterprint = () => paint(current);
+      window.onkeydown = (e) => {
+        if ($("dialog[open]") || e.ctrlKey || e.altKey || e.metaKey) return;
+        const to = {
+          ArrowRight: current + 1,
+          ArrowLeft: current - 1,
+          Home: 0,
+          End: pages.length - 1,
+        };
+        if (e.key in to) {
+          e.preventDefault();
+          go(to[e.key]);
+        }
+      };
+      let start;
+      $("main").ontouchstart = (e) => {
+        start = e.touches.length === 1 ? e.touches[0] : null;
+      };
+      $("main").ontouchend = (e) => {
+        if (!start) return;
+        const t = e.changedTouches[0],
+          dx = t.clientX - start.clientX;
+        if (
+          Math.abs(dx) > 70 &&
+          Math.abs(dx) > 2 * Math.abs(t.clientY - start.clientY)
+        )
+          go(current - Math.sign(dx));
+      };
+      let resize;
+      window.onresize = () => {
+        clearTimeout(resize);
+        resize = setTimeout(() => paint(current), 120);
+      };
+      let lastDefault;
+      function preview() {
+        const custom = pages[current].querySelector("template.personal")?.content.textContent;
+        $("#optin").hidden = !custom;
+        const personal = custom && $("#personal").checked;
+        const [ch, topic, fallback] = cards[current],
+          caption=personal?custom:fallback,
+          canvas = document.createElement("canvas"),
+          ctx = canvas.getContext("2d",{willReadFrequently:true});
+        canvas.width=1080;
+        canvas.height=1350;
+        $("#privacy").textContent = (personal ? "This version includes a personal observation. Check it for identifying details." : current < 4 ? "The image includes the year and an activity count." : "The image uses a reflection question in place of your private text.") + " Review before sharing.";
+        if (!personal && lastDefault?.index===current){
+          $("#poster").src=$("#save").href=lastDefault.url;
+          return;
+        }
+        landscape(canvas, ch, current, "share");
+        ctx.textAlign = "center";
+        ctx.fillStyle = ch === 4 ? "#ffefd4" : inks[ch - 1][7];
+        function label(text, y, font) {
+          ctx.font = font;
+          ctx.fillText(text, 540, y, 940);
+        }
+        label("Y E A R B O O K     /     @@year@@", 104, "bold 28px Arial");
+        label(topic.toUpperCase(), 213, "bold 29px Arial");
+        let lines, size=104;
+        do {
+          size-=4;
+          lines=[""];
+        ctx.font = "italic "+size+"px Georgia";
+        for (const word of caption.split(" ")) {
+          const next = (lines.at(-1) + " " + word).trim();
+          if (ctx.measureText(next).width > 905 && lines.at(-1))
+            lines.push(word);
+          else lines[lines.length - 1] = next;
+        }
+        } while(size>38 && (lines.length*size>305 || lines.some(l=>ctx.measureText(l).width>910)));
+        lines.forEach((l, i) =>
+          label(
+            l,
+            425 + (i - (lines.length - 1) / 2) * size * 1.07,
+            "italic "+size+"px Georgia",
+          ),
+        );
+        ctx.fillStyle = "#fff7e2";
+        ctx.shadowColor = "#121f27";
+        ctx.shadowBlur = 8;
+        ctx.fillStyle = inks[ch - 1][7];
+        ctx.fillRect(0, 1258, 1080, 92);
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = "#fff7e2";
+        label("@@edition@@    /    " + pad(current + 1), 1315, "30px Arial");
+        const url=canvas.toDataURL();
+        if(!personal) lastDefault={index:current,url};
+        $("#poster").src=$("#save").href=url;
+        $("#save").download = "yearbook-@@year@@-" + pad(current + 1) + ".png";
+      }
+      $("#personal").onchange=preview;
+      $("#export").onclick=()=>{
+        $("#personal").checked=false;
+        preview();
+        $("#share").showModal();
+      };
+      go(0);
+    </script>
+  </body>
+</html>

@@ -1,0 +1,94 @@
+# RStack
+
+A collection of skills for AI assistants. The first is **Yearbook 1.0.0-rc.1**, an illustrated annual review of your AI conversations.
+
+Yearbook follows questions across assistants and months. You can see when an interest first appeared, how you approached it later and what you reported finishing. The report opens as a standalone HTML book with a Markdown edition beside it.
+
+## Install Yearbook
+
+Use Python 3.10 or newer. Copy the whole `skills/yearbook` directory into your assistant's skills folder. From the repository root, choose one command for a new installation.
+
+```sh
+# Codex
+mkdir -p ~/.agents/skills && test ! -e ~/.agents/skills/yearbook && cp -R skills/yearbook ~/.agents/skills/
+
+# Claude Code
+mkdir -p ~/.claude/skills && test ! -e ~/.claude/skills/yearbook && cp -R skills/yearbook ~/.claude/skills/
+```
+
+Start a fresh session. Ask Codex to use `$yearbook` or enter `/yearbook` in Claude Code. Add a year if you like. January defaults to last year. Other months use the current year. Dates use UTC.
+
+The assistant shows what it found before analysis. Choose your sources and whether to include personal reflections. Use the arrow keys, swipe or open Chapters. Home and End jump to the first and last pages. The chapter menu contains source coverage. Print creates a landscape edition.
+
+## Privacy
+
+The Python readers run locally. They do not sign in to accounts, install anything, use analytics or crawl the network. An existing assistant can use its normal model provider. You can also choose a compatible server yourself or keep the review entirely numerical.
+
+For reflections, the collector looks for reported events, changes and repeated terms. It selects up to 12 excerpts per month, each up to 240 characters long. English-language cues work best. Dates, source labels, anonymous thread numbers, counts and possible connections accompany the excerpts. Pattern masking can miss people, places and confidential information. Review the private evidence before sharing it with any model. Never commit the output directory.
+
+The HTML, Markdown and print editions are private. The evidence and story files remain in the same directory until you remove them. Share card creates a separate 1080 × 1350 PNG. The default contains a question or count, the topic, year and edition. If a suggested personal caption is available, you can opt in for that preview. Check it for sensitive details. Nothing posts automatically.
+
+## Use the command line
+
+Run from `skills/yearbook`. The first command lists sources without reading the messages. The second checks dates and totals without saving excerpts. The last two build a four-page numerical review.
+
+```sh
+python3 scripts/yearbook.py discover
+python3 scripts/yearbook.py audit --source codex --source claude
+out=$(mktemp -d)
+python3 scripts/yearbook.py collect --counts-only --out "$out"
+python3 scripts/yearbook.py render --out "$out"
+echo "$out/yearbook.html"
+```
+
+Repeat `--source NAME` to limit inputs. Use `--exclude NAME` to skip a source. A custom location can be an individual history file or its expected root. An explicit source list replaces the defaults. Use a fresh private output folder each time. On Windows, use a folder under your private user profile.
+
+## A model on your machine or network
+
+Any host that can follow [the skill instructions](skills/yearbook/SKILL.md) and run Python can drive the workflow. To use an existing OpenAI-compatible chat completions server directly, choose its model identifier and base URL. No separate model account is required by Yearbook. Run collection first and inspect the evidence before the network step.
+
+```sh
+out=$(mktemp -d)
+python3 scripts/yearbook.py collect --source codex --source claude --out "$out"
+echo "$out/evidence.json"
+```
+
+After review, substitute your model ID below. The server receives the selected evidence and aggregates. The response is untrusted. Inspect the generated story and check its dated claims before rendering.
+
+```sh
+python3 scripts/yearbook.py analyze --out "$out" --endpoint http://127.0.0.1:11434/v1 --model MODEL_ID
+python3 scripts/yearbook.py render --out "$out" --story "$out/story.json"
+```
+
+The adapter accepts localhost, loopback, private IP addresses and addresses in the shared 100.64.0.0/10 range. Use HTTPS with a trusted certificate for network servers. The explicit `--allow-lan-http` flag permits unencrypted traffic, including any optional `YEARBOOK_MODEL_KEY` bearer token. The selected server may log or forward requests. There is no automatic server discovery, redirect or cloud fallback.
+
+You can read a mounted history or unpacked export using `--source "chatgpt=/Volumes/Archive/Export"`. For remote SQLite histories, supply a consistent local snapshot made by the source app. Avoid opening live databases over a network file system.
+
+## Reader coverage
+
+| Source name | Format | Validation |
+| --- | --- | --- |
+| codex | Active and archived JSONL, including Zstandard | Local history and fixtures |
+| claude | Claude Code project JSONL | Local history and fixtures |
+| hermes | state.db with sessions and messages | Local history and fixtures |
+| opencode | opencode.db with message and part tables | Local history and fixtures |
+| antigravity | Brain transcript JSONL with user request markers | Partial local history and fixtures |
+| gemini | CLI session JSON | Fixtures |
+| pi | Session JSONL | Fixtures |
+| copilot | CLI session event JSONL | Fixtures |
+| chatgpt | Unpacked conversations.json or numbered JSON files | Fixtures |
+| claude-export | Unpacked conversations.json with chat_messages | Fixtures |
+| gemini-export | English MyActivity.json entries beginning with Prompted | Fixtures |
+| messages | Explicit JSON or JSONL with user role, content and timestamp | Fixtures |
+
+Unpacked exports and messages require explicit paths. Discovery can flag Cursor, Windsurf, Cowork and Aider locations without reading them. Supply a compatible export for those tools. Python 3.14 and newer include Zstandard. Earlier versions need the optional `zstandard` package for compressed sessions.
+
+Codex skill discovery and Claude Code command expansion were checked in isolated installations. The local server adapter was tested with a simulated response. Model quality and support for other host versions vary.
+
+## Interpreting the results
+
+A conversation is a source thread with an included prompt. Where an export has no conversation ID, records may share a file-level identifier. The collector skips known automated sessions, assistant replies and tool wrappers. Identical prompts at the same time from the same source count once. Changed timestamps can defeat this check. Missing dates, truncated histories and unsupported versions reduce coverage.
+
+The sample can miss events. A repeated phrase does not prove that two conversations are related. A plan does not establish completion. Review the dates and descriptions before relying on a conclusion.
+
+[MIT licence](LICENSE)
