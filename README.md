@@ -1,6 +1,10 @@
 # RStack
 
-A collection of skills for AI assistants. The first is **Yearbook 1.0.0-rc.2**, an illustrated annual review of your AI conversations.
+A collection of skills for AI assistants. The first is **Yearbook 1.0.0-rc.3**, an illustrated annual review of your AI conversations.
+
+> **Check your history first.** [Claude Code keeps local CLI transcripts for 30 days by default](https://code.claude.com/docs/en/data-usage). For future reviews, you can set [`"cleanupPeriodDays": 400`](https://code.claude.com/docs/en/settings-reference#cleanupperioddays) in `~/.claude/settings.json`. This keeps sensitive plaintext on disk longer and cannot restore deleted sessions. An unpacked ChatGPT or Claude export can add coverage from those services. It cannot recover deleted CLI transcripts.
+
+![Fictional Yearbook cover with a sunset over a forest lake and the title The year you made a field guide](docs/yearbook.jpg)
 
 Yearbook follows questions across assistants and months. You can see when an interest first appeared, how you approached it later and what you reported finishing. The report opens as a standalone HTML book with a Markdown edition beside it.
 
@@ -12,11 +16,12 @@ For a local review without model analysis, use the [counts-only commands](#use-t
 
 ## Install Yearbook
 
-Extract the release ZIP and open the folder containing this README, or use GitHub CLI to check out the candidate.
+RC3 is under review. To try this branch with repository access, use GitHub CLI. If you have a release ZIP, extract it and open the folder containing this README instead.
 
 ```sh
-gh repo clone RahulGoyalCo/rstack -- --branch yearbook-v1.0.0-rc.2 --depth 1
+gh repo clone RahulGoyalCo/rstack
 cd rstack
+git switch yearbook/rc3
 ```
 
 Use Python 3.10 or newer. Copy the whole `skills/yearbook` directory into your assistant's skills folder. From the repository root, choose one command for a new installation.
@@ -29,7 +34,7 @@ mkdir -p ~/.agents/skills && test ! -e ~/.agents/skills/yearbook && cp -R skills
 mkdir -p ~/.claude/skills && test ! -e ~/.claude/skills/yearbook && cp -R skills/yearbook ~/.claude/skills/
 ```
 
-Start a fresh session. Ask Codex to use `$yearbook` or enter `/yearbook` in Claude Code. Add a year if you like. January defaults to last year. Other months use the current year. Dates use UTC.
+Start a fresh session. Ask Codex to use `$yearbook` or enter `/yearbook` in Claude Code. Add a year if you like. January defaults to last year. Other months use the current year. Dates use the collecting machine’s local time, including seasonal clock changes.
 
 The assistant shows what it found before analysis. Choose your sources and whether to include personal reflections. Use the arrow keys, swipe or open Chapters. Home and End jump to the first and last pages. The chapter menu contains source coverage. Print creates a landscape edition.
 
@@ -51,7 +56,7 @@ Commit totals can include documentation and automated work. A merged change does
 
 The Python readers run locally. They do not sign in to accounts, install anything, use analytics or crawl the network. An existing assistant can use its normal model provider. You can also choose a compatible server yourself or keep the review entirely numerical.
 
-For reflections, the collector looks for reported events, changes and repeated terms. It selects up to 12 excerpts per month, each up to 240 characters long. English-language cues work best. Dates, source labels, anonymous thread numbers, counts and possible connections accompany the excerpts. Pattern masking can miss people, places and confidential information. Review the private evidence before sharing it with any model. Never commit the output directory.
+For reflections, the collector looks for reported events, changes and repeated terms. It selects up to 12 excerpts per month, each up to 240 characters long. English-language cues work best. Dates, source labels, anonymous thread numbers, counts and possible connections accompany the excerpts. Pattern masking can miss people, places and confidential information. Open `evidence.json` yourself before the assistant reads it. Remove sensitive text or decline analysis. The skill must wait for your approval. Never commit the output directory.
 
 The HTML, Markdown and print editions are private. The evidence and story files remain in the same directory until you remove them. Share card creates a separate 1080 × 1350 PNG. The default contains a question or count, the topic, year and edition. If a suggested personal caption is available, you can opt in for that preview. Check it for sensitive details. Nothing posts automatically.
 
@@ -80,10 +85,10 @@ python3 scripts/yearbook.py collect --source codex --source claude --out "$out"
 echo "$out/evidence.json"
 ```
 
-After review, substitute your model ID below. The server receives the selected evidence and aggregates. The response is untrusted. Inspect the generated story and check its dated claims before rendering.
+After inspecting the file yourself, use `--reviewed` to confirm permission for this transfer and substitute your model ID below. The server receives the selected evidence and aggregates. The response is untrusted. Inspect the generated story and check its dated claims before rendering.
 
 ```sh
-python3 scripts/yearbook.py analyze --out "$out" --endpoint http://127.0.0.1:11434/v1 --model MODEL_ID
+python3 scripts/yearbook.py analyze --reviewed --out "$out" --endpoint http://127.0.0.1:11434/v1 --model MODEL_ID
 python3 scripts/yearbook.py render --out "$out" --story "$out/story.json"
 ```
 
@@ -100,13 +105,21 @@ You can read a mounted history or unpacked export using `--source "chatgpt=/Volu
 | hermes | state.db with sessions and messages | Local history and fixtures |
 | opencode | opencode.db with message and part tables | Local history and fixtures |
 | antigravity | Brain transcript JSONL with user request markers | Partial local history and fixtures |
-| gemini | CLI session JSON | Fixtures |
+| gemini | CLI session JSON and JSONL | Fixtures |
 | pi | Session JSONL | Fixtures |
 | copilot | CLI session event JSONL | Fixtures |
 | chatgpt | Unpacked conversations.json or numbered JSON files | Fixtures |
 | claude-export | Unpacked conversations.json with chat_messages | Fixtures |
 | gemini-export | English MyActivity.json entries beginning with Prompted | Fixtures |
 | messages | Explicit JSON or JSONL with user role, content and timestamp | Fixtures |
+
+To check unpacked exports without creating excerpts, run this from `skills/yearbook` with your own paths. Omit any source you do not have.
+
+```sh
+python3 scripts/yearbook.py audit --source "chatgpt=/path/to/chatgpt" --source "claude-export=/path/to/claude"
+```
+
+Check the date range, errors and undated records. A malformed message can leave a partial result. The export readers have only been tested on synthetic data.
 
 Unpacked exports and messages require explicit paths. Discovery can flag Cursor, Windsurf, Cowork and Aider locations without reading them. Supply a compatible export for those tools. Python 3.14 and newer include Zstandard. Earlier versions need the optional `zstandard` package for compressed sessions.
 
@@ -122,8 +135,14 @@ The sample can miss events. A repeated phrase does not prove that two conversati
 
 The install commands leave an existing installation alone. To upgrade, move the old Yearbook folder outside the skills directory, install a fresh copy and restart the assistant. To uninstall, remove only the installed Yearbook folder. Manage your reports separately.
 
+To correct a story, edit `story.json` and rerun the render command. This replaces the HTML and Markdown in that directory. Use a new directory for a new collection.
+
 If a source looks incomplete, check the year, the source path and the audit totals before generating a story. For compressed Codex sessions, check that the Python interpreter running Yearbook can read Zstandard. If the assistant cannot find the skill, look for `yearbook/SKILL.md` directly under the skills directory.
 
 For bug reports, include the Yearbook version, Python version, host, source format and steps using invented data. Keep transcripts, exports, evidence, reports and credentials out of issues and pull requests. Report suspected data exposure privately to the maintainer.
+
+## Roadmap
+
+Yearbook is the only skill in this candidate. Future ideas include Echoes for recurring habits, Flashback for forgotten decisions and Dear Me for letters to your future self.
 
 [MIT licence](LICENSE)

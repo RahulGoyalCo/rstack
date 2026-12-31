@@ -6,8 +6,9 @@ import json
 import os
 import re
 import secrets
+import tempfile
 from collections import Counter
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 from html import escape
 from pathlib import Path
 
@@ -15,7 +16,7 @@ from insights import redact, select
 from readers import collect, discover
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
-TODAY = datetime.now(timezone.utc).date()
+TODAY = datetime.now().date()
 
 
 def summarize(records, year, reports, counts_only=False):
@@ -56,6 +57,7 @@ def summarize(records, year, reports, counts_only=False):
     }
     return {
         "year": year,
+        "local_dates": True,
         "stats": stats,
         "depth": {
             "long": sum(n >= 10 for n in conversations.values()),
@@ -142,9 +144,10 @@ def render(data, story, out, activity=None, art_seed=None):
         or any(not m for m in data["months"])
         or any(s["status"] != "read" for s in data["sources"])
     )
+    clock = "local time" if data.get("local_dates") else "UTC"
     coverage = (
         "Partial year" if partial else "Observed activity"
-    ) + f" · {days[0]} to {days[-1]} UTC"
+    ) + f" · {days[0]} to {days[-1]} {clock}"
     edition = "Fictional edition" if story.get("fictional") else "Private edition"
 
     def clean(text, limit):
@@ -171,15 +174,20 @@ def render(data, story, out, activity=None, art_seed=None):
     total_months = sum(bool(m) for m in data["months"])
     subtitle = f"{stats['days']:,} active day{'s' if stats['days'] != 1 else ''} across {total_months} month{'s' if total_months != 1 else ''}"
     if cover:
-        references(cover)
-        subtitle = clean(cover["line"], 68)
+        if not isinstance(cover, dict):
+            raise SystemExit("Page 1 (cover): expected an object")
+        try:
+            references(cover)
+            subtitle = clean(cover.get("line"), 68)
+        except SystemExit as exc:
+            raise SystemExit(f"Page 1 (cover): {exc}") from None
     rhythm = data.get("rhythm", {})
     peaks = []
     for key, detail in rhythm.items():
         i = detail["index"]
         value = {
             "weekday": lambda i=i: calendar.day_name[i] + "s",
-            "hour": lambda i=i: f"{i:02}:00 UTC",
+            "hour": lambda i=i: f"{i:02}:00 {clock}",
             "month": lambda i=i: calendar.month_name[i],
         }[key]()
         peaks.append(f"{value} ({detail['prompts']:,})")
@@ -239,6 +247,9 @@ def render(data, story, out, activity=None, art_seed=None):
         f"{stats['conversations']:,} conversations",
         "numbers",
     )
+    # Rank distinct daily counts so a single very busy day cannot wash out the year.
+    levels = sorted(set(data["days"].values()) - {0})
+    scale = {n: 1 + 3 * i // max(1, len(levels) - 1) for i, n in enumerate(levels)}
     grids = []
     for month in range(1, 13):
         cells = []
@@ -250,7 +261,7 @@ def render(data, story, out, activity=None, art_seed=None):
                 else ""
             )
             cells.append(
-                f'<i class="level{min(count, 4) if d else "X"}" title="{title}"></i>'
+                f'<i class="level{scale.get(count, 0) if d else "X"}" title="{title}"></i>'
             )
         grids.append(
             f'<div><b>{calendar.month_abbr[month]}</b><div class="grid">{"".join(cells)}</div></div>'
@@ -400,10 +411,14 @@ def render(data, story, out, activity=None, art_seed=None):
             3, "Git activity", title, summary, rows[:5], clean(activity["scope"], 480)
         )
 
+    if not isinstance(story.get("cards", []), list):
+        raise SystemExit("Expected a list of story cards")
     cards = list(story.get("cards", []))
     if activity.get("pages"):
         if any(
-            c.get("topic") not in ("wins", "lessons", "carry") or not c.get("items")
+            not isinstance(c, dict)
+            or c.get("topic") not in ("wins", "lessons", "carry")
+            or not c.get("items")
             for c in activity["pages"]
         ):
             raise SystemExit("Activity pages must contain wins, lessons or carry items")
@@ -420,13 +435,20 @@ def render(data, story, out, activity=None, art_seed=None):
     }
     ordered = []
     seen_topics = set()
-    for card in cards:
+    for index, card in enumerate(cards, 1):
+        if not isinstance(card, dict):
+            raise SystemExit(f"Card {index}: expected an object")
         label = card.get("kind", "Observation")
-        key = card.get("topic", defaults.get(label))
-        if label not in defaults or key not in TOPICS:
-            raise SystemExit("Unknown reflection type or topic")
+        key = card.get("topic", defaults.get(label) if isinstance(label, str) else None)
+        if (
+            not isinstance(label, str)
+            or not isinstance(key, str)
+            or label not in defaults
+            or key not in TOPICS
+        ):
+            raise SystemExit(f"Card {index}: unknown reflection type or topic")
         if key in seen_topics:
-            raise SystemExit("Duplicate topic")
+            raise SystemExit(f"Card {index}: duplicate topic {key}")
         seen_topics.add(key)
         ordered.append((key, card))
     last = 1
@@ -442,106 +464,113 @@ def render(data, story, out, activity=None, art_seed=None):
             md.append(f"## {ch:02} · {CHAPTERS[ch - 1]}")
             last = ch
 
-        if key in ("wins", "lessons", "carry") and card.get("items"):
-            items = card["items"]
-            if not 1 <= len(items) <= 4:
-                raise SystemExit("Use one to four highlights")
-            title = clean(card["title"], 78)
-            blocks, proofs = [], []
-            heading = open_line if key == "carry" and open_line else topic
-            md.append("### " + title)
-            for idx, item in enumerate(items, 1):
-                tag = clean(item["label"], 30)
-                line = clean(item["line"], 94)
-                if card in activity.get("pages", []):
-                    proof = clean(item["source"], 115)
-                else:
-                    proof = ", ".join(references(item))
-                blocks.append(
-                    f"<div><b>{idx:02}</b><div><small>{escape(tag)}</small><p>{escape(line)}</p></div></div>"
+        try:
+            if key in ("wins", "lessons", "carry") and card.get("items"):
+                items = card["items"]
+                if not 1 <= len(items) <= 4:
+                    raise SystemExit("Use one to four highlights")
+                title = clean(card["title"], 78)
+                blocks, proofs = [], []
+                heading = open_line if key == "carry" and open_line else topic
+                md.append("### " + title)
+                for idx, item in enumerate(items, 1):
+                    tag = clean(item["label"], 30)
+                    line = clean(item["line"], 94)
+                    if card in activity.get("pages", []):
+                        proof = clean(item["source"], 115)
+                    else:
+                        proof = ", ".join(references(item))
+                    blocks.append(
+                        f"<div><b>{idx:02}</b><div><small>{escape(tag)}</small><p>{escape(line)}</p></div></div>"
+                    )
+                    proofs.append(f"{tag} · {proof}")
+                    md.append(f"- **{tag}** · {line} ({proof})")
+                context = " / ".join(proofs)
+                page(
+                    ch,
+                    topic,
+                    f'<canvas aria-hidden="true"></canvas><div class="briefcopy"><small>0{ch} · {heading}</small><h2>{escape(title)}</h2><div class="briefrows">{"".join(blocks)}</div>{more(context)}</div>',
+                    caption,
+                    "brief " + key,
                 )
-                proofs.append(f"{tag} · {proof}")
-                md.append(f"- **{tag}** · {line} ({proof})")
-            context = " / ".join(proofs)
+                continue
+            dates = references(card)
+            if (
+                key
+                in {
+                    "timeline",
+                    "return",
+                    "contrast",
+                    "pattern",
+                    "tension",
+                    "blindspot",
+                    "language",
+                }
+                and len(dates) < 2
+            ):
+                raise SystemExit("Comparison requires independent dates")
+            if (
+                key in {"timeline", "contrast", "return"}
+                and len({d[:7] for d in dates}) < 2
+            ):
+                raise SystemExit("Change over time needs at least two months")
+            if not all(card.get(k) for k in ("kind", "title", "body")):
+                raise SystemExit("Provide a kind, title and body for every reflection")
+            label, title, body = card["kind"], card["title"], card["body"]
+            clean(title, 82)
+            clean(body, 480)
+            if any(
+                len(body) > 40 and body.casefold() in e["text"].casefold()
+                for e in data["evidence"]
+            ):
+                raise SystemExit("Paraphrase the excerpt instead of copying it")
+            lead = clean(card["lead"], 155) if card.get("lead") else body
+            if not card.get("lead") and key != "letter" and len(body) > 155:
+                lead = re.split(r"(?<=[.!?]) +", body)[0]
+                if len(lead) > 155:
+                    lead = ""
+            details = more(body) if body != lead else ""
+            md.extend([f"### {title}", label + " · " + ", ".join(dates)])
+            if lead and card.get("lead") and body != lead:
+                md.append(lead)
+            md.append(body)
+            cite = " · ".join(date.fromisoformat(d).strftime("%d %b") for d in dates)
+            if key == "timeline" and card.get("highlights"):
+                highlights = {}
+                for item in card["highlights"]:
+                    if type(item.get("ref")) != int or item["ref"] not in card["refs"]:
+                        raise SystemExit(
+                            "Every highlight must cite one of the timeline references"
+                        )
+                    month = int(by_id[item["ref"]][5:7])
+                    if month in highlights:
+                        raise SystemExit("Choose one highlight per month")
+                    highlights[month] = clean(item["line"], 46)
+                tiles = []
+                for n in sorted(highlights):
+                    entry = highlights.get(n)
+                    if entry:
+                        md.append(f"- {calendar.month_name[n]} · {entry}")
+                    tiles.append(
+                        f"<div><small>{calendar.month_abbr[n]}</small><p>{escape(entry or 'No highlight')}</p></div>"
+                    )
+                content = f'<small>02 · {topic}</small><h2>{escape(title)}</h2><div class="tiles">{"".join(tiles)}</div>{details or more(body)}'
+                page(ch, topic, content, caption, "annual", card.get("share"))
+                continue
             page(
                 ch,
                 topic,
-                f'<canvas aria-hidden="true"></canvas><div class="briefcopy"><small>0{ch} · {heading}</small><h2>{escape(title)}</h2><div class="briefrows">{"".join(blocks)}</div>{more(context)}</div>',
+                f'<canvas aria-hidden="true"></canvas><div class="copy"><div class="chapter">{ch:02} &nbsp; {CHAPTERS[ch - 1]}</div><small>{topic}</small><h2>{escape(title)}</h2><p>{escape(lead)}</p>{details}<aside>{label} &nbsp; / &nbsp; {escape(cite)}</aside></div>',
                 caption,
-                "brief " + key,
+                "story " + key,
+                card.get("share"),
             )
-            continue
-        dates = references(card)
-        if (
-            key
-            in {
-                "timeline",
-                "return",
-                "contrast",
-                "pattern",
-                "tension",
-                "blindspot",
-                "language",
-            }
-            and len(dates) < 2
-        ):
-            raise SystemExit("Comparison requires independent dates")
-        if (
-            key in {"timeline", "contrast", "return"}
-            and len({d[:7] for d in dates}) < 2
-        ):
-            raise SystemExit("Change over time needs at least two months")
-        if not all(card.get(k) for k in ("kind", "title", "body")):
-            raise SystemExit("Provide a kind, title and body for every reflection")
-        label, title, body = card["kind"], card["title"], card["body"]
-        clean(title, 82)
-        clean(body, 480)
-        if any(
-            len(body) > 40 and body.casefold() in e["text"].casefold()
-            for e in data["evidence"]
-        ):
-            raise SystemExit("Paraphrase the excerpt instead of copying it")
-        lead = clean(card["lead"], 155) if card.get("lead") else body
-        if not card.get("lead") and key != "letter" and len(body) > 155:
-            lead = re.split(r"(?<=[.!?]) +", body)[0]
-            if len(lead) > 155:
-                lead = ""
-        details = more(body) if body != lead else ""
-        md.extend([f"### {title}", label + " · " + ", ".join(dates)])
-        if lead and card.get("lead") and body != lead:
-            md.append(lead)
-        md.append(body)
-        cite = " · ".join(date.fromisoformat(d).strftime("%d %b") for d in dates)
-        if key == "timeline" and card.get("highlights"):
-            highlights = {}
-            for item in card["highlights"]:
-                if type(item.get("ref")) != int or item["ref"] not in card["refs"]:
-                    raise SystemExit(
-                        "Every highlight must cite one of the timeline references"
-                    )
-                month = int(by_id[item["ref"]][5:7])
-                if month in highlights:
-                    raise SystemExit("Choose one highlight per month")
-                highlights[month] = clean(item["line"], 46)
-            tiles = []
-            for n in sorted(highlights):
-                entry = highlights.get(n)
-                if entry:
-                    md.append(f"- {calendar.month_name[n]} · {entry}")
-                tiles.append(
-                    f"<div><small>{calendar.month_abbr[n]}</small><p>{escape(entry or 'No highlight')}</p></div>"
-                )
-            content = f'<small>02 · {topic}</small><h2>{escape(title)}</h2><div class="tiles">{"".join(tiles)}</div>{details or more(body)}'
-            page(ch, topic, content, caption, "annual", card.get("share"))
-            continue
-        page(
-            ch,
-            topic,
-            f'<canvas aria-hidden="true"></canvas><div class="copy"><div class="chapter">{ch:02} &nbsp; {CHAPTERS[ch - 1]}</div><small>{topic}</small><h2>{escape(title)}</h2><p>{escape(lead)}</p>{details}<aside>{label} &nbsp; / &nbsp; {escape(cite)}</aside></div>',
-            caption,
-            "story " + key,
-            card.get("share"),
-        )
+        except SystemExit as exc:
+            raise SystemExit(f"Page {len(pages) + 1} ({key}): {exc}") from None
+        except (KeyError, TypeError, AttributeError, ValueError, IndexError):
+            raise SystemExit(
+                f"Page {len(pages) + 1} ({key}): check required fields and types"
+            ) from None
     if git_pending:
         md.append("## 03 · " + CHAPTERS[2])
         git_chart()
@@ -560,7 +589,7 @@ def render(data, story, out, activity=None, art_seed=None):
             line += f" · {s['prompts']:,} prompts · {s['first']} to {s['last']}"
         sources.append("<li>" + escape(line) + "</li>")
         md.append("- " + line)
-    disclaimer = "Gaps can reflect missing history. Counts cover observed human prompts in UTC. A conversation is a source thread with at least one included prompt."
+    disclaimer = f"Gaps can reflect missing history. Counts cover observed human prompts in {clock}. A conversation is a source thread with at least one included prompt."
     md.append(disclaimer)
     if opened:
         md.append("### " + open_line)
@@ -581,9 +610,15 @@ def render(data, story, out, activity=None, art_seed=None):
     }
     template = (ASSETS / "report.html").read_text(encoding="utf8")
     result = re.sub(r"@@(\w+)@@", lambda m: str(vals[m[1]]), template)
-    for file, content in [("yearbook.html", result), ("yearbook.md", "\n\n".join(md))]:
-        with (out / file).open("x", encoding="utf8") as f:
-            f.write(content)
+    outputs = {"yearbook.html": result, "yearbook.md": "\n\n".join(md)}
+    with tempfile.TemporaryDirectory(dir=out) as staging:
+        for file, content in outputs.items():
+            target = out / file
+            if target.is_symlink() or (target.exists() and not target.is_file()):
+                raise SystemExit(f"Unsafe output destination: {file}")
+            (Path(staging) / file).write_text(content, encoding="utf8")
+        for file in outputs:
+            (Path(staging) / file).replace(out / file)
 
 
 def main():
@@ -607,6 +642,11 @@ def main():
         help="Repeat the artwork for a given page order (0 to 999999)",
     )
     parser.add_argument("--counts-only", action="store_true")
+    parser.add_argument(
+        "--reviewed",
+        action="store_true",
+        help="Confirm review and permission to send this evidence to the selected server",
+    )
     parser.add_argument("--endpoint")
     parser.add_argument("--model")
     parser.add_argument("--allow-lan-http", action="store_true")
@@ -621,11 +661,11 @@ def main():
     ):
         parser.error("Choose sources and counts-only mode during collection")
     if args.command != "analyze" and (
-        args.endpoint or args.model or args.allow_lan_http
+        args.reviewed or args.endpoint or args.model or args.allow_lan_http
     ):
         parser.error("Model options apply only to analyze")
     if not 1970 <= args.year <= TODAY.year:
-        parser.error("Choose a year from 1970 through the current UTC year")
+        parser.error("Choose a year from 1970 through the current local year")
     if args.command in ("discover", "collect", "audit"):
         from readers import PATTERNS, ROOTS
 
@@ -659,10 +699,18 @@ def main():
         data = summarize(
             collect(entries, args.year), args.year, reports, args.counts_only
         )
+        if path.exists():
+            parser.error(
+                "Evidence already exists. Render again or collect into a new directory."
+            )
         with path.open("x", encoding="utf8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
         print(json.dumps({"stats": data["stats"], "sources": reports}))
     elif args.command == "analyze":
+        if not args.reviewed:
+            parser.error(
+                "Review evidence.json privately and confirm permission with --reviewed"
+            )
         from model import analyze
 
         if not args.endpoint or not args.model:
@@ -687,4 +735,9 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except json.JSONDecodeError as exc:
+        raise SystemExit(
+            f"Invalid JSON at line {exc.lineno}, column {exc.colno}: {exc.msg}"
+        ) from None

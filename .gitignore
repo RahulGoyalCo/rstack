@@ -18,3 +18,7 @@
 !/skills/yearbook/scripts/yearbook.py
 !/skills/yearbook/scripts/insights.py
 !/skills/yearbook/scripts/model.py
+
+!/docs/
+/docs/*
+!/docs/yearbook.jpg

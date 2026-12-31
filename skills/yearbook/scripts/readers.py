@@ -33,7 +33,7 @@ PATTERNS = {
     "codex": ["sessions/**/*.jsonl*", "archived_sessions/**/*.jsonl*"],
     "claude": ["projects/*/*.jsonl"],
     "pi": ["sessions/**/*.jsonl"],
-    "gemini": ["tmp/*/chats/session-*.json"],
+    "gemini": ["tmp/*/chats/session-*.json", "tmp/*/chats/session-*.jsonl"],
     "copilot": ["session-state/*/events.jsonl"],
     "chatgpt": ["conversations.json", "conversations-*.json"],
     "claude-export": ["conversations.json"],
@@ -97,7 +97,7 @@ def timestamp(value):
         dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
         if dt.tzinfo is None:
             raise ValueError("ambiguous date")
-    return dt.astimezone(timezone.utc).isoformat(timespec="microseconds")
+    return dt.astimezone().isoformat(timespec="microseconds")
 
 
 def extract(value):
@@ -194,6 +194,66 @@ def database_rows(name, path, report):
                 yield current[1], current[2], " ".join(parts)
 
 
+def export_rows(name, chat, report):
+    if name == "chatgpt":
+        sid = chat.get("id") or chat["conversation_id"]
+        mapping = chat["mapping"]
+        nodes = mapping.values()
+        cursor = chat.get("current_node")
+        if cursor:
+            nodes, seen = [], set()
+            while cursor:
+                if (
+                    not isinstance(cursor, str)
+                    or cursor in seen
+                    or not isinstance(mapping.get(cursor), dict)
+                ):
+                    report["errors"] += 1
+                    break
+                seen.add(cursor)
+                node = mapping[cursor]
+                nodes.append(node)
+                cursor = node.get("parent")
+    else:
+        sid, nodes = chat["uuid"], chat["chat_messages"]
+    for node in nodes:
+        try:
+            if name == "chatgpt":
+                m = node["message"]
+                if (
+                    m is None
+                    or m["author"]["role"] != "user"
+                    or (m.get("metadata") or {}).get(
+                        "is_visually_hidden_from_conversation"
+                    )
+                ):
+                    continue
+                parts = m["content"]["parts"]
+                if not isinstance(parts, list):
+                    raise TypeError
+                body, stamp = extract(parts), m.get("create_time")
+            else:
+                if node["sender"] != "human":
+                    continue
+                body = node.get("text") or extract(node.get("content"))
+                stamp = node.get("created_at")
+            if not isinstance(body, str):
+                raise TypeError
+            body.encode("utf8")
+            yield sid, stamp, body
+        except (KeyError, TypeError, AttributeError, UnicodeError):
+            report["errors"] += 1
+
+
+def codex_text(body):
+    return re.sub(
+        r"</?image(?:\s+[^>]*)?>|<<ImageDisplayed>>|<image_placeholder>",
+        "",
+        body,
+        flags=re.IGNORECASE,
+    ).strip()
+
+
 def rows(name, path, report):
     if name in ("hermes", "opencode"):
         yield from database_rows(name, path, report)
@@ -226,50 +286,23 @@ def rows(name, path, report):
                     "title", ""
                 ).startswith("Prompted "):
                     yield m.get("titleUrl") or sid, m.get("time"), m["title"][9:]
-        elif name == "chatgpt":
+        elif name in ("chatgpt", "claude-export"):
             for chat in item:
-                mapping = chat["mapping"]
-                nodes = list(mapping.values())
-                if chat.get("current_node"):
-                    nodes, cursor, seen = [], chat["current_node"], set()
-                    while cursor:
-                        if cursor in seen or cursor not in mapping:
-                            report["errors"] += 1
-                            break
-                        seen.add(cursor)
-                        nodes.append(mapping[cursor])
-                        cursor = mapping[cursor].get("parent")
-                for node in nodes:
-                    m = node.get("message")
-                    if (
-                        m
-                        and m["author"]["role"] == "user"
-                        and not (m.get("metadata") or {}).get(
-                            "is_visually_hidden_from_conversation"
-                        )
-                    ):
-                        yield (
-                            chat.get("id") or chat["conversation_id"],
-                            m.get("create_time"),
-                            extract(m["content"].get("parts")),
-                        )
-        elif name == "claude-export":
-            for chat in item:
-                for m in chat["chat_messages"]:
-                    if m["sender"] == "human":
-                        yield (
-                            chat["uuid"],
-                            m.get("created_at"),
-                            m.get("text") or extract(m.get("content")),
-                        )
+                try:
+                    yield from export_rows(name, chat, report)
+                except (KeyError, TypeError, AttributeError):
+                    report["errors"] += 1
         elif name == "gemini":
-            for m in item["messages"]:
-                if m["type"] == "user":
-                    yield (
-                        item.get("sessionId", sid),
-                        m.get("timestamp"),
-                        extract(m.get("content")),
-                    )
+            if not isinstance(item, dict):
+                report["errors"] += 1
+                continue
+            sid = item.get("sessionId") or sid
+            if item.get("kind") == "subagent":
+                report["automated"] += 1
+                return
+            for m in item.get("messages", [item]):
+                if isinstance(m, dict) and m.get("type") == "user":
+                    yield sid, m.get("timestamp"), extract(m.get("content"))
         elif name == "codex":
             p = item.get("payload") or {}
             kind = item.get("type")
@@ -287,11 +320,13 @@ def rows(name, path, report):
                 and p.get("type") == "message"
                 and p.get("role") == "user"
             ):
-                body = extract(p.get("content"))
-                primary.add(body)
+                body = codex_text(extract(p.get("content")))
+                primary.add(" ".join(body.split()))
                 yield sid, item.get("timestamp"), body
             elif kind == "event_msg" and p.get("type") == "user_message":
-                fallback.append((sid, item.get("timestamp"), p.get("message", "")))
+                fallback.append(
+                    (sid, item.get("timestamp"), codex_text(p.get("message", "")))
+                )
         elif name == "copilot" and item.get("type") == "user.message":
             yield (
                 str(path.parent),
@@ -314,7 +349,7 @@ def rows(name, path, report):
                     item.get("timestamp"),
                     extract(m.get("content")),
                 )
-    yield from (r for r in fallback if r[2] not in primary)
+    yield from (r for r in fallback if " ".join(r[2].split()) not in primary)
 
 
 def collect(entries, year):
@@ -332,6 +367,19 @@ def collect(entries, year):
                     body = body.strip()
                     if not sid:
                         report["errors"] += 1
+                        continue
+                    if name == "claude" and body.startswith(
+                        (
+                            "[Request interrupted by user",
+                            "<bash-stdout",
+                            "<bash-stderr",
+                            "<bash-input",
+                            "<shell-output",
+                            "<shell-stdout",
+                            "<shell-stderr",
+                        )
+                    ):
+                        report["excluded"] += 1
                         continue
                     if not body or body.startswith(
                         (
