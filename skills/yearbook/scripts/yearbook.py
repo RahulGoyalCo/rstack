@@ -5,6 +5,7 @@ import calendar
 import json
 import os
 import re
+import secrets
 from collections import Counter
 from datetime import date, datetime, timezone
 from html import escape
@@ -20,13 +21,13 @@ TODAY = datetime.now(timezone.utc).date()
 def summarize(records, year, reports, counts_only=False):
     daily = Counter()
     months = [Counter() for _ in range(12)]
-    conversations = set()
+    conversations = Counter()
     hours, weekdays = Counter(), Counter()
     for when, name, sid, body in records:
         month = int(when[5:7]) - 1
         daily[when[:10]] += 1
         months[month][name] += 1
-        conversations.add((name, sid))
+        conversations[name, sid] += 1
         hours[int(when[11:13])] += 1
         weekdays[date.fromisoformat(when[:10]).weekday()] += 1
     evidence, connections = ([], []) if counts_only else select(records)
@@ -56,6 +57,12 @@ def summarize(records, year, reports, counts_only=False):
     return {
         "year": year,
         "stats": stats,
+        "depth": {
+            "long": sum(n >= 10 for n in conversations.values()),
+            "longprompts": sum(n for n in conversations.values() if n >= 10),
+            "single": sum(n == 1 for n in conversations.values()),
+            "sources": dict(Counter(name for name, _ in conversations)),
+        },
         "days": daily,
         "months": months,
         "sources": reports,
@@ -79,6 +86,7 @@ TOPICS = {
     "timeline": (2, "Through the year", "Which month changed my plans?"),
     "curiosity": (2, "Rabbit holes", "What did I explore just for fun?"),
     "language": (2, "In your words", "Which question did I keep asking?"),
+    "wins": (3, "Wins", "Which result am I proud of?"),
     "milestone": (3, "Milestones", "What did I finish this year?"),
     "learning": (3, "Learning", "What got easier with practice?"),
     "open": (3, "Open questions", "Which idea still deserves a try?"),
@@ -88,14 +96,37 @@ TOPICS = {
     "tension": (4, "A closer look", "Where did my plans meet reality?"),
     "blindspot": (4, "A second look", "What did I overlook this year?"),
     "award": (4, "A small distinction", "What small win deserves a prize?"),
+    "lessons": (4, "Lessons", "What would I do differently?"),
+    "carry": (5, "Carry forward", "What deserves the first week of January?"),
     "priorities": (5, "Stop, start, continue", "What will I make room for?"),
     "delegate": (5, "Delegation", "What could I hand off next year?"),
     "letter": (5, "Dear me", "What do I hope I remember?"),
 }
 
 
-def render(data, story, out):
+def render(data, story, out, activity=None, art_seed=None):
     year, stats = data["year"], data["stats"]
+    activity = activity or {}
+    if not isinstance(activity, dict) or not isinstance(story, dict):
+        raise SystemExit("Expected JSON objects for story and activity")
+    if art_seed is None:
+        art_seed = secrets.randbelow(1000000)
+    if type(art_seed) != int or not 0 <= art_seed < 1000000:
+        raise SystemExit("Art seed must be 0 to 999999")
+    if activity and activity.get("year") != year:
+        raise SystemExit("Activity year must match the report")
+
+    def counts(values):
+        if not all(type(n) is int and n >= 0 for n in values):
+            raise SystemExit("Activity counts must be nonnegative integers")
+
+    def more(text):
+        return (
+            f'<details class="context"><summary>More context</summary><p>{escape(text)}</p></details>'
+            if text
+            else ""
+        )
+
     if (
         type(year) != int
         or not 1970 <= year <= TODAY.year
@@ -155,6 +186,13 @@ def render(data, story, out):
     rhythm_line = "Peak prompts by period · " + " · ".join(peaks) if peaks else ""
     md = [f"# Yearbook {year}", edition, subtitle, coverage, "## 01 · " + CHAPTERS[0]]
     pages, public = [], []
+    opened = activity.get("open", {})
+    counts(opened.values())
+    open_line = (
+        f"{sum(opened.values()):,} open PRs across {len(opened)} repositories"
+        if opened
+        else ""
+    )
     if rhythm_line:
         md.append(rhythm_line)
 
@@ -197,7 +235,7 @@ def render(data, story, out):
     page(
         1,
         "At a glance",
-        f"<h2>Your year in numbers</h2><dl>{numbers}</dl><p>{coverage}</p>",
+        f"<h2>{stats['conversations']:,} conversations in {stats['days']:,} active days</h2><dl>{numbers}</dl><p>{coverage}</p>",
         f"{stats['conversations']:,} conversations",
         "numbers",
     )
@@ -217,10 +255,15 @@ def render(data, story, out):
         grids.append(
             f'<div><b>{calendar.month_abbr[month]}</b><div class="grid">{"".join(cells)}</div></div>'
         )
+    heat_title = (
+        f"A {stats['streak']}-day streak"
+        if stats["streak"] > 1
+        else f"{stats['days']:,} active days"
+    )
     page(
         1,
         "Active days",
-        f'<h2>{stats["days"]:,} days in conversation</h2><div class="calendar">{"".join(grids)}</div><p>Monday first · Darker squares mean more prompts. Pale squares have no recorded activity.<br>{escape(rhythm_line)}</p>',
+        f'<h2>{heat_title}</h2><div class="calendar">{"".join(grids)}</div><p>Monday first · Darker squares mean more prompts. Pale squares have no recorded activity.<br>{escape(rhythm_line)}</p>',
         f"{stats['days']:,} active days",
         "heat",
     )
@@ -246,14 +289,126 @@ def render(data, story, out):
         bars.append(
             f'<div tabindex="0" aria-label="{month} {escape(desc)}" title="{escape(desc)}"><div>{parts}</div>{month}<strong>{sum(m.values()):,}</strong></div>'
         )
+    month_title = (
+        f"{calendar.month_name[rhythm['month']['index']]} led with {peak:,} prompts"
+        if "month" in rhythm
+        else f"{peak:,} prompts in the busiest month"
+    )
     page(
         1,
         "Monthly rhythm",
-        f'<h2>Prompts by assistant</h2><div class="bars">{"".join(bars)}</div><div class="legend">{legend}</div>',
+        f'<h2>{month_title}</h2><div class="bars">{"".join(bars)}</div><div class="legend">{legend}</div>',
         f"{stats['prompts']:,} human prompts",
         "rhythm",
     )
-    cards = story.get("cards", [])
+
+    def chart(ch, topic, title, description, rows, context):
+        scale = max(v for _, v in rows)
+        marks = "".join(
+            f'<div><span>{escape(k)}</span><i style="width:{v * 100 / scale:.2f}%"></i><strong>{v:,}</strong></div>'
+            for k, v in rows
+        )
+        content = (
+            f'<small>{topic}</small><h2>{escape(title)}</h2><p>{escape(description)}</p><div class="ranks">{marks}</div>'
+            + more(context)
+        )
+        page(ch, topic, content, "Where did I focus my time?", "annual chart")
+        md.extend(
+            [f"### {title}", description, *[f"- {k} · {v:,}" for k, v in rows], context]
+        )
+
+    depth = data.get("depth")
+    if (
+        depth
+        and not data.get("counts_only")
+        and depth["long"]
+        and depth["long"] < stats["conversations"]
+    ):
+        ratio = depth["longprompts"] / stats["prompts"]
+        count = depth["long"]
+        labels = {
+            "claude": "Claude Code",
+            "codex": "Codex",
+            "opencode": "OpenCode",
+            "hermes": "Hermes",
+            "antigravity": "Antigravity",
+            "chatgpt": "ChatGPT",
+        }
+        by_source = sorted(depth["sources"].items(), key=lambda x: -x[1])
+        label = f"{count:,} long threads held {ratio:.0%} of your prompts"
+        extra = " · ".join(
+            f"{k} averaged {series[k] / n:.1f} prompts" for k, n in by_source
+        )
+        chart(
+            1,
+            "Conversation depth",
+            label,
+            f"Threads by source. Long threads have at least ten prompts. {depth['single']:,} had just one.",
+            [(labels.get(k, k), n) for k, n in by_source[:6]],
+            extra,
+        )
+    merges = activity.get("merges", [])
+    if merges:
+        counts(merges)
+        if len(merges) != 12:
+            raise SystemExit("Expected 12 monthly merge counts")
+        values = [sum(m.values()) for m in data["months"]]
+        if max(merges):
+            headline = f"{sum(merges):,} pull requests merged in {year}"
+            if (
+                values.count(peak) == 1
+                and merges.count(max(merges)) == 1
+                and values.index(peak) == merges.index(max(merges))
+            ):
+                headline = f"{calendar.month_name[values.index(peak) + 1]} led in prompts and merges"
+            bars = []
+            md.extend(["### " + headline, f"{sum(merges):,} merged pull requests"])
+            for n, (v, m) in enumerate(zip(values, merges), 1):
+                name = calendar.month_abbr[n]
+                bars.append(
+                    f'<div><div><i style="height:{100 * v / peak}%"></i><i style="height:{100 * m / max(merges)}%"></i></div><b>{name}</b><strong>{v or "·"}</strong><em>{m}</em></div>'
+                )
+                md.append(f"- {name} · {v} observed prompts · {m} merged PRs")
+            page(
+                1,
+                "Two calendars",
+                f'<small>Two calendars</small><h2>{headline}</h2><div class="twin">{"".join(bars)}</div><p>Green · {sum(values):,} prompts &nbsp; / &nbsp; Rust · {sum(merges):,} merged PRs</p><aside>Each series uses its own peak. Dots mark gaps in chat history.</aside>',
+                "When did both calendars peak?",
+                "annual chart",
+            )
+
+    def git_chart():
+        commits = activity.get("commits", {})
+        counts(commits.values())
+        if not sum(commits.values()):
+            return
+        rows = sorted(
+            ((clean(str(k).split("/")[-1], 64), n) for k, n in commits.items() if n),
+            key=lambda pair: -pair[1],
+        )
+        title = (
+            f"{sum(commits.values()):,} commits across {len(rows)} repositories"
+            if len(rows) > 1
+            else f"{sum(commits.values()):,} commits in one repository"
+        )
+        summary = f"Top {min(5, len(rows))} by commits. " + (
+            f"The first two account for {sum(n for _, n in rows[:2]) / sum(commits.values()):.0%}."
+            if len(rows) > 2
+            else ""
+        )
+        chart(
+            3, "Git activity", title, summary, rows[:5], clean(activity["scope"], 480)
+        )
+
+    cards = list(story.get("cards", []))
+    if activity.get("pages"):
+        if any(
+            c.get("topic") not in ("wins", "lessons", "carry") or not c.get("items")
+            for c in activity["pages"]
+        ):
+            raise SystemExit("Activity pages must contain wins, lessons or carry items")
+        cards.extend(activity["pages"])
+
     if len(cards) > 16:
         raise SystemExit("Choose at most 16 reflections")
     defaults = {
@@ -266,7 +421,7 @@ def render(data, story, out):
     ordered = []
     seen_topics = set()
     for card in cards:
-        label = card["kind"]
+        label = card.get("kind", "Observation")
         key = card.get("topic", defaults.get(label))
         if label not in defaults or key not in TOPICS:
             raise SystemExit("Unknown reflection type or topic")
@@ -275,11 +430,47 @@ def render(data, story, out):
         seen_topics.add(key)
         ordered.append((key, card))
     last = 1
+    git_pending = bool(activity.get("commits"))
     for key, card in sorted(ordered, key=lambda pair: list(TOPICS).index(pair[0])):
         ch, topic, caption = TOPICS[key]
+        if git_pending and ch >= 3:
+            md.append("## 03 · " + CHAPTERS[2])
+            git_chart()
+            git_pending = False
+            last = 3
         if last != ch:
             md.append(f"## {ch:02} · {CHAPTERS[ch - 1]}")
             last = ch
+
+        if key in ("wins", "lessons", "carry") and card.get("items"):
+            items = card["items"]
+            if not 1 <= len(items) <= 4:
+                raise SystemExit("Use one to four highlights")
+            title = clean(card["title"], 78)
+            blocks, proofs = [], []
+            heading = open_line if key == "carry" and open_line else topic
+            md.append("### " + title)
+            for idx, item in enumerate(items, 1):
+                tag = clean(item["label"], 30)
+                line = clean(item["line"], 94)
+                if card in activity.get("pages", []):
+                    proof = clean(item["source"], 115)
+                else:
+                    proof = ", ".join(references(item))
+                blocks.append(
+                    f"<div><b>{idx:02}</b><div><small>{escape(tag)}</small><p>{escape(line)}</p></div></div>"
+                )
+                proofs.append(f"{tag} · {proof}")
+                md.append(f"- **{tag}** · {line} ({proof})")
+            context = " / ".join(proofs)
+            page(
+                ch,
+                topic,
+                f'<canvas aria-hidden="true"></canvas><div class="briefcopy"><small>0{ch} · {heading}</small><h2>{escape(title)}</h2><div class="briefrows">{"".join(blocks)}</div>{more(context)}</div>',
+                caption,
+                "brief " + key,
+            )
+            continue
         dates = references(card)
         if (
             key
@@ -300,6 +491,8 @@ def render(data, story, out):
             and len({d[:7] for d in dates}) < 2
         ):
             raise SystemExit("Change over time needs at least two months")
+        if not all(card.get(k) for k in ("kind", "title", "body")):
+            raise SystemExit("Provide a kind, title and body for every reflection")
         label, title, body = card["kind"], card["title"], card["body"]
         clean(title, 82)
         clean(body, 480)
@@ -308,7 +501,16 @@ def render(data, story, out):
             for e in data["evidence"]
         ):
             raise SystemExit("Paraphrase the excerpt instead of copying it")
-        md.extend([f"### {title}", label + " · " + ", ".join(dates), body])
+        lead = clean(card["lead"], 155) if card.get("lead") else body
+        if not card.get("lead") and key != "letter" and len(body) > 155:
+            lead = re.split(r"(?<=[.!?]) +", body)[0]
+            if len(lead) > 155:
+                lead = ""
+        details = more(body) if body != lead else ""
+        md.extend([f"### {title}", label + " · " + ", ".join(dates)])
+        if lead and card.get("lead") and body != lead:
+            md.append(lead)
+        md.append(body)
         cite = " · ".join(date.fromisoformat(d).strftime("%d %b") for d in dates)
         if key == "timeline" and card.get("highlights"):
             highlights = {}
@@ -322,24 +524,29 @@ def render(data, story, out):
                     raise SystemExit("Choose one highlight per month")
                 highlights[month] = clean(item["line"], 46)
             tiles = []
-            for n in range(1, 13):
+            for n in sorted(highlights):
                 entry = highlights.get(n)
                 if entry:
                     md.append(f"- {calendar.month_name[n]} · {entry}")
                 tiles.append(
                     f"<div><small>{calendar.month_abbr[n]}</small><p>{escape(entry or 'No highlight')}</p></div>"
                 )
-            content = f'<small>02 · {topic}</small><h2>{escape(title)}</h2><div class="tiles">{"".join(tiles)}</div><p>{escape(body)}</p>'
+            content = f'<small>02 · {topic}</small><h2>{escape(title)}</h2><div class="tiles">{"".join(tiles)}</div>{details or more(body)}'
             page(ch, topic, content, caption, "annual", card.get("share"))
             continue
         page(
             ch,
             topic,
-            f'<canvas aria-hidden="true"></canvas><div class="copy"><div class="chapter">{ch:02} &nbsp; {CHAPTERS[ch - 1]}</div><small>{topic}</small><h2>{escape(title)}</h2><p>{escape(body)}</p><aside>{label} &nbsp; / &nbsp; {escape(cite)}</aside></div>',
+            f'<canvas aria-hidden="true"></canvas><div class="copy"><div class="chapter">{ch:02} &nbsp; {CHAPTERS[ch - 1]}</div><small>{topic}</small><h2>{escape(title)}</h2><p>{escape(lead)}</p>{details}<aside>{label} &nbsp; / &nbsp; {escape(cite)}</aside></div>',
             caption,
             "story " + key,
             card.get("share"),
         )
+    if git_pending:
+        md.append("## 03 · " + CHAPTERS[2])
+        git_chart()
+    if len(pages) > 20:
+        raise SystemExit("Choose fewer cards to stay within 20 pages")
     sources = []
     md.append("## Coverage")
     for s in data["sources"]:
@@ -355,10 +562,13 @@ def render(data, story, out):
         md.append("- " + line)
     disclaimer = "Gaps can reflect missing history. Counts cover observed human prompts in UTC. A conversation is a source thread with at least one included prompt."
     md.append(disclaimer)
+    if opened:
+        md.append("### " + open_line)
+        for project, n in sorted(opened.items(), key=lambda item: -item[1]):
+            md.append(f"- {clean(project, 64)} · {n}")
     vals = {
         "year": year,
-        "seed": sum((n + 1) * sum(m.values()) for n, m in enumerate(data["months"]))
-        % 100003,
+        "seed": art_seed,
         "coverage": coverage,
         "pages": "".join(pages),
         "chapters": json.dumps(CHAPTERS),
@@ -390,12 +600,22 @@ def main():
     )
     parser.add_argument("--out", type=Path)
     parser.add_argument("--story", type=Path)
+    parser.add_argument("--activity", type=Path)
+    parser.add_argument(
+        "--art-seed",
+        type=int,
+        help="Repeat the artwork for a given page order (0 to 999999)",
+    )
     parser.add_argument("--counts-only", action="store_true")
     parser.add_argument("--endpoint")
     parser.add_argument("--model")
     parser.add_argument("--allow-lan-http", action="store_true")
     parser.add_argument("--exclude", action="append", default=[])
     args = parser.parse_args()
+    if args.command != "render" and (
+        args.art_seed is not None or args.activity or args.story
+    ):
+        parser.error("Story, activity and artwork options apply only to render")
     if args.command not in ("discover", "audit", "collect") and (
         args.source or args.exclude or args.counts_only
     ):
@@ -459,6 +679,10 @@ def main():
             json.loads(path.read_text(encoding="utf8")),
             json.loads(args.story.read_text(encoding="utf8")) if args.story else {},
             out,
+            json.loads(args.activity.read_text(encoding="utf8"))
+            if args.activity
+            else {},
+            args.art_seed,
         )
 
 

@@ -27,23 +27,27 @@ Write DIR/story.json. This example illustrates the format. Replace the lines and
 {
   "cover": {"line":"The year of the sketchbook","refs":[1,4]},
   "cards":[
-    {"topic":"contrast","kind":"Interpretation","title":"A shorter practice session","body":"You asked for an hour in spring and ten minutes in autumn. A shorter session may have been easier to fit around work.","refs":[1,4],"share":"I found a smaller way to keep drawing."}
+    {"topic":"contrast","kind":"Interpretation","title":"Practice shrank to ten minutes","lead":"By autumn, drawing could fit into a coffee break.","body":"You asked for an hour in spring and ten minutes in autumn. A shorter session may have been easier to fit around work.","refs":[1,4],"share":"I found a smaller way to keep drawing."}
   ]
 }
 ```
 
-Choose a cover line up to 68 characters, titles up to 82 and bodies up to 480. Use plain single-line text without markup. Each card needs a topic, kind, title, body and supporting refs. Kinds are Observation, Self-report, Interpretation, Suggestion and Dear me. Optional share captions are separate first-person paraphrases up to 86 characters. Leave out names, places, numbers, organisations, sensitive details and unique identifiers. The private HTML includes those suggestions. Export previews default to generic text.
+Lead each page with the takeaway. A reader seeing only the headline should understand what happened or what to do next. Use a claim, result or decision in about seven words. Put one concrete detail in `lead` (up to 155 characters). Put the supporting story in `body` (up to 480 characters). The book folds the body into More context and preserves it in Markdown. The letter can stay short and direct. Avoid repeating the headline in the lead. Choose a cover line up to 68 characters and titles up to 82. Use plain single-line text without markup. Each card needs a topic, kind, title, body and supporting refs. Kinds are Observation, Self-report, Interpretation, Suggestion and Dear me. Optional share captions are separate first-person paraphrases up to 86 characters. Leave out names, places, numbers, organisations, sensitive details and unique identifiers. The private HTML includes those suggestions. Export previews default to generic text.
 
-The first chapter includes counts, peak periods, a heatmap and the assistant mix. Choose up to 16 additional cards, once per topic. Skip unsupported cards and chapters.
+The first chapter includes counts, peak periods, a heatmap and the assistant mix. Use at most 20 pages overall. Reserve four pages for counts, one for conversation depth when longer threads exist and up to two for optional Git charts. Choose each topic once. Skip unsupported cards and chapters.
 
 | Chapter | Topics |
 | --- | --- |
 | What occupied your mind | themes, timeline, curiosity, language |
-| What you did | milestone, learning, open, return |
-| What you may have missed | contrast, pattern, blindspot, tension, award |
-| The year ahead | priorities, delegate, letter |
+| What you did | wins, milestone, learning, open, return |
+| What you may have missed | contrast, pattern, blindspot, tension, award, lessons |
+| The year ahead | carry, priorities, delegate, letter |
 
 For timeline, return and contrast cite at least two months. Timeline accepts `"highlights":[{"ref":1,"line":"A first sketch"}]`, one entry per supported month, up to 46 characters. Each ref must also occur in that card's refs. For pattern, language, blindspot and tension use independent dated examples. Verify every inference against the excerpts. Matching words and event labels are leads only. Use computed statistics. Never infer abandonment from silence, mistake plans for outcomes, diagnose people or estimate costs. Look for changes outside work. End with one practical next step or a letter for the following year.
+
+When evidence permits, include distinct wins, lessons and projects to carry forward. Use one to four short items per page, for example `{"topic":"lessons","title":"Test the handoff first","items":[{"label":"Before launch","line":"Follow one draft through approval.","refs":[1,4]}]}`. Each label has at most 30 characters and each line at most 94. Use dated evidence for every item. Label self-reported success honestly. Tie each open project to one next decision.
+
+For Git and other outcomes, only use a reviewed activity file supplied or explicitly authorised by the user. The optional `--activity PATH` render flag takes local aggregates as described in the README. Do not send this file to a model or access remote services automatically.
 
 ## Render and check
 

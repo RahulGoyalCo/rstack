@@ -206,7 +206,10 @@
         margin: 1.6vh 0;
       }
       .cover p {
-        font: italic clamp(22px, 2.1vw, 35px) Georgia; max-width:85%; margin:auto; text-wrap:balance;
+        font: italic clamp(22px, 2.1vw, 35px) Georgia;
+        max-width: 85%;
+        margin: auto;
+        text-wrap: balance;
       }
       .story {
         align-items: stretch;
@@ -683,15 +686,306 @@
           max-height: 16px;
         }
       }
-      .annual{flex-direction:column;justify-content:center;padding:4% 6%;gap:20px}
-      .annual h2{font-size:clamp(32px,4vw,64px)}
-      .annual>p{font:clamp(16px,1.4vw,22px)/1.45 Georgia;max-width:78ch}
-      .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:18px 3%}
-      .tiles div{border-top:1px solid #c0b7a3;padding:10px 0}
-      .tiles small{color:var(--accent)}
-      .tiles p{font:clamp(16px,1.45vw,24px)/1.15 Georgia;overflow-wrap:anywhere;margin:5px 0}
-      @media screen and (max-width:760px){.tiles{grid-template-columns:1fr 1fr;gap:4px 6%}.annual{padding:8% 6%}}
-      @media print{.annual>p{font-size:16px}.tiles p{font-size:18px}}
+      .annual {
+        flex-direction: column;
+        justify-content: center;
+        padding: 4% 6%;
+        gap: 20px;
+      }
+      .annual h2 {
+        font-size: clamp(32px, 4vw, 64px);
+      }
+      .annual > p {
+        font: clamp(16px, 1.4vw, 22px)/1.45 Georgia;
+        max-width: 78ch;
+      }
+      .tiles {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 18px 3%;
+      }
+      .tiles div {
+        border-top: 1px solid #c0b7a3;
+        padding: 10px 0;
+      }
+      .tiles small {
+        color: var(--accent);
+      }
+      .tiles p {
+        font: clamp(16px, 1.45vw, 24px)/1.15 Georgia;
+        overflow-wrap: anywhere;
+        margin: 5px 0;
+      }
+      @media screen and (max-width: 760px) {
+        .tiles {
+          grid-template-columns: 1fr 1fr;
+          gap: 4px 6%;
+        }
+        .annual {
+          padding: 8% 6%;
+        }
+      }
+      @media screen and (max-width: 760px) {
+        .carry canvas,
+        .wins canvas {
+          height: 16svh;
+        }
+        .carry .briefcopy,
+        .wins .briefcopy {
+          padding: 16px 6%;
+        }
+        .briefrows > div {
+          gap: 10px;
+          padding: 7px 0;
+        }
+        .briefrows p {
+          font-size: 16px;
+          margin-top: 1px;
+        }
+        .briefcopy small {
+          font-size: 10px;
+          letter-spacing: 0.09em;
+        }
+        .briefcopy h2 {
+          margin: 8px 0 12px;
+        }
+        .brief .context {
+          margin-top: 10px;
+        }
+      }
+      @media print {
+        .annual > p {
+          font-size: 16px;
+        }
+        .tiles p {
+          font-size: 18px;
+        }
+      }
+      .context {
+        margin: 18px 0 26px;
+        max-width: 65ch;
+        font-size: 15px;
+      }
+      .context summary {
+        cursor: pointer;
+        font-weight: 600;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
+      .context p,
+      .copy .context p {
+        margin: 12px 0;
+        font: 16px/1.55 Arial;
+        overflow-wrap: anywhere;
+      }
+      .story .copy > p {
+        line-height: 1.4;
+        font-size: clamp(19px, 1.7vw, 27px);
+        max-width: 38ch;
+        margin: 22px 0;
+      }
+      .story.blindspot .copy {
+        margin: 0 auto 0 0;
+      }
+      .story.blindspot canvas {
+        inset: 0 0 0 auto;
+      }
+      .story.blindspot aside {
+        color: #50594f;
+      }
+      .chapter {
+        font: 600 12px/1.4 Arial;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        margin-bottom: 14px;
+      }
+      .copy small {
+        font: italic 22px Georgia;
+        text-transform: none;
+        letter-spacing: 0;
+        margin-bottom: 20px;
+      }
+      .copy h2,
+      .brief h2 {
+        font-size: clamp(38px, 4.7vw, 78px);
+        text-wrap: balance;
+      }
+      .brief {
+        align-items: center;
+      }
+      .brief canvas {
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 36%;
+        height: 100%;
+      }
+      .briefcopy {
+        margin-left: 36%;
+        padding: 4% 6%;
+        width: 64%;
+        overflow-wrap: anywhere;
+      }
+      .briefcopy h2 {
+        margin: 15px 0 25px;
+      }
+      .briefcopy small,
+      .annual > small {
+        color: #943e20;
+      }
+      .briefrows > div {
+        display: flex;
+        align-items: center;
+        gap: 22px;
+        padding: 14px 0;
+        border-top: 1px solid var(--rule);
+      }
+      .briefrows b {
+        white-space: nowrap;
+        flex: none;
+        font: italic 34px Georgia;
+        color: #a84826;
+      }
+      .briefrows p {
+        margin: 3px 0 0;
+        font: clamp(17px, 1.42vw, 24px)/1.25 Georgia;
+      }
+      .brief .context {
+        margin-bottom: 0;
+      }
+      .brief.carry {
+        background: #153b39;
+        color: #fff1cf;
+      }
+      .carry small,
+      .carry b {
+        color: #ffcb8e;
+      }
+      .carry .briefrows > div {
+        border-color: #ffffff38;
+      }
+      .chart .context {
+        margin: 0;
+      }
+      .ranks > div {
+        display: grid;
+        grid-template-columns: 27% 1fr 12%;
+        align-items: center;
+        gap: 3%;
+        margin: 12px 0;
+        font: clamp(18px, 1.9vw, 32px) Georgia;
+      }
+      .ranks span {
+        overflow-wrap: anywhere;
+      }
+      .ranks i {
+        display: block;
+        background: #1f564b;
+        height: 18px;
+      }
+      .ranks > div:first-child i {
+        background: #bc512e;
+      }
+      .ranks strong {
+        text-align: right;
+      }
+      .twin {
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        gap: 1%;
+        font-size: clamp(12px, 1.1vw, 19px);
+        text-align: center;
+      }
+      .twin > div > div {
+        display: flex;
+        align-items: end;
+        justify-content: center;
+        gap: 5%;
+        height: clamp(120px, 22vh, 260px);
+        border-bottom: 1px solid #989283;
+        margin-bottom: 9px;
+      }
+      .twin i {
+        background: #1d594c;
+        width: 34%;
+      }
+      .twin i + i {
+        background: #b7512b;
+      }
+      .twin strong,
+      .twin em {
+        display: block;
+        font-style: normal;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+      }
+      .twin em {
+        color: #973921;
+      }
+      @media screen and (max-width: 760px) {
+        .brief {
+          flex-direction: column;
+        }
+        .brief canvas {
+          position: static;
+          width: 100%;
+          flex: none;
+          height: 20svh;
+        }
+        .briefcopy {
+          margin: auto 0;
+          width: 100%;
+          padding: 24px 7%;
+        }
+        .briefcopy h2 {
+          margin: 10px 0 20px;
+        }
+        .briefrows > div {
+          gap: 14px;
+          padding: 10px 0;
+        }
+        .briefrows b {
+          font-size: 26px;
+        }
+        .briefrows small {
+          font-size: 10px;
+        }
+        .copy h2,
+        .brief h2 {
+          font-size: clamp(31px, 8.8vw, 49px);
+        }
+        .chapter {
+          font-size: 10px;
+        }
+        .story .copy > p {
+          font-size: 18px;
+        }
+        .twin {
+          grid-template-columns: repeat(6, 1fr);
+          gap: 15px 2%;
+        }
+        .twin > div > div {
+          height: 85px;
+        }
+        .ranks > div {
+          font-size: 15px;
+          grid-template-columns: 35% 1fr 12%;
+        }
+      }
+      @media print {
+        .context {
+          display: none;
+        }
+        .brief h2,
+        .copy h2 {
+          font-size: 46px;
+        }
+        .briefrows p {
+          font-size: 18px;
+        }
+        .story .copy > p {
+          font-size: 21px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -760,36 +1054,53 @@
         <button aria-label="Close" autofocus>✕</button>
       </div>
       <img
-        id="poster" alt="Share preview"
+        id="poster"
+        alt="Share preview"
         width="1080"
         height="1350"
         aria-label="Share image"
-      >
-      <label id="optin" hidden><input type="checkbox" id="personal"> Include my suggested personal caption</label>
+      />
+      <label id="optin" hidden>
+        <input type="checkbox" id="personal" />
+        Include my suggested personal caption
+      </label>
       <p id="privacy"></p>
       <div class="row"><a class="primary" id="save">Save PNG</a></div>
     </dialog>
     <script>
-      const editionSeed=@@seed@@;
-      @@art@@
+      const editionSeed = @@seed@@;
+      @@art@@;
       const $ = (s) => document.querySelector(s),
         pages = [...document.querySelectorAll("section")],
         titles = @@chapters@@,
         cards = @@public@@;
+      const motifs = motifsFor(cards, editionSeed);
       let current = 0;
       const pad = (n) => String(n).padStart(2, "0");
       function paint(i, force = false) {
         const canvas = pages[i].querySelector("canvas");
         if (!canvas) return;
         const { width, height } = canvas.getBoundingClientRect();
-        if (!force && !width) return;
+        if (!force && (!width || !height)) return;
         // Beforeprint can fire before the browser lays out hidden pages.
-        const printWidth = pages[i].matches(".cover,.letter") ? 1
-          : pages[i].matches(".curiosity,.return,.award") ? .33/.76 : .43;
-        const ratio = force ? (297/210)*printWidth : width && height ? width / height : 1;
-        const h = Math.min(
-            Math.floor(2800 / ratio),
-            force ? 960 : Math.min(1600, Math.round(height * 2)),
+        const printWidth = pages[i].matches(".cover,.letter")
+          ? 1
+          : pages[i].matches(".curiosity,.return,.award")
+            ? 0.33 / 0.76
+            : pages[i].matches(".brief")
+              ? 0.36
+              : 0.43;
+        const ratio = force
+          ? (297 / 210) * printWidth
+          : width && height
+            ? width / height
+            : 1;
+        const h = Math.max(
+            1,
+            Math.min(
+              Math.floor(2800 / ratio),
+              force ? 960 : Math.min(1600, Math.round(height * 2)),
+            ),
           ),
           w = Math.max(1, Math.round(h * ratio));
         if (canvas.dataset.drawn === w + "-" + h) return;
@@ -876,6 +1187,8 @@
         )
           go(current - Math.sign(dx));
       };
+      if (window.ResizeObserver)
+        new ResizeObserver(() => paint(current)).observe($("main"));
       let resize;
       window.onresize = () => {
         clearTimeout(resize);
@@ -883,18 +1196,26 @@
       };
       let lastDefault;
       function preview() {
-        const custom = pages[current].querySelector("template.personal")?.content.textContent;
+        const custom =
+          pages[current].querySelector("template.personal")?.content
+            .textContent;
         $("#optin").hidden = !custom;
         const personal = custom && $("#personal").checked;
         const [ch, topic, fallback] = cards[current],
-          caption=personal?custom:fallback,
+          caption = personal ? custom : fallback,
           canvas = document.createElement("canvas"),
-          ctx = canvas.getContext("2d",{willReadFrequently:true});
-        canvas.width=1080;
-        canvas.height=1350;
-        $("#privacy").textContent = (personal ? "This version includes a personal observation. Check it for identifying details." : current < 4 ? "The image includes the year and an activity count." : "The image uses a reflection question in place of your private text.") + " Review before sharing.";
-        if (!personal && lastDefault?.index===current){
-          $("#poster").src=$("#save").href=lastDefault.url;
+          ctx = canvas.getContext("2d", { willReadFrequently: true });
+        canvas.width = 1080;
+        canvas.height = 1350;
+        $("#privacy").textContent =
+          (personal
+            ? "This version includes a personal observation. Check it for identifying details."
+            : current < 4
+              ? "The image includes the year and an activity count."
+              : "The image uses a reflection question in place of your private text.") +
+          " Review before sharing.";
+        if (!personal && lastDefault?.index === current) {
+          $("#poster").src = $("#save").href = lastDefault.url;
           return;
         }
         landscape(canvas, ch, current, "share");
@@ -906,23 +1227,28 @@
         }
         label("Y E A R B O O K     /     @@year@@", 104, "bold 28px Arial");
         label(topic.toUpperCase(), 213, "bold 29px Arial");
-        let lines, size=104;
+        let lines,
+          size = 104;
         do {
-          size-=4;
-          lines=[""];
-        ctx.font = "italic "+size+"px Georgia";
-        for (const word of caption.split(" ")) {
-          const next = (lines.at(-1) + " " + word).trim();
-          if (ctx.measureText(next).width > 905 && lines.at(-1))
-            lines.push(word);
-          else lines[lines.length - 1] = next;
-        }
-        } while(size>38 && (lines.length*size>305 || lines.some(l=>ctx.measureText(l).width>910)));
+          size -= 4;
+          lines = [""];
+          ctx.font = "italic " + size + "px Georgia";
+          for (const word of caption.split(" ")) {
+            const next = (lines.at(-1) + " " + word).trim();
+            if (ctx.measureText(next).width > 905 && lines.at(-1))
+              lines.push(word);
+            else lines[lines.length - 1] = next;
+          }
+        } while (
+          size > 38 &&
+          (lines.length * size > 305 ||
+            lines.some((l) => ctx.measureText(l).width > 910))
+        );
         lines.forEach((l, i) =>
           label(
             l,
             425 + (i - (lines.length - 1) / 2) * size * 1.07,
-            "italic "+size+"px Georgia",
+            "italic " + size + "px Georgia",
           ),
         );
         ctx.fillStyle = "#fff7e2";
@@ -933,14 +1259,14 @@
         ctx.shadowBlur = 0;
         ctx.fillStyle = "#fff7e2";
         label("@@edition@@    /    " + pad(current + 1), 1315, "30px Arial");
-        const url=canvas.toDataURL();
-        if(!personal) lastDefault={index:current,url};
-        $("#poster").src=$("#save").href=url;
+        const url = canvas.toDataURL();
+        if (!personal) lastDefault = { index: current, url };
+        $("#poster").src = $("#save").href = url;
         $("#save").download = "yearbook-@@year@@-" + pad(current + 1) + ".png";
       }
-      $("#personal").onchange=preview;
-      $("#export").onclick=()=>{
-        $("#personal").checked=false;
+      $("#personal").onchange = preview;
+      $("#export").onclick = () => {
+        $("#personal").checked = false;
         preview();
         $("#share").showModal();
       };

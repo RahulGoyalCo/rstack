@@ -1,6 +1,6 @@
 # RStack
 
-A collection of skills for AI assistants. The first is **Yearbook 1.0.0-rc.1**, an illustrated annual review of your AI conversations.
+A collection of skills for AI assistants. The first is **Yearbook 1.0.0-rc.2**, an illustrated annual review of your AI conversations.
 
 Yearbook follows questions across assistants and months. You can see when an interest first appeared, how you approached it later and what you reported finishing. The report opens as a standalone HTML book with a Markdown edition beside it.
 
@@ -19,6 +19,20 @@ mkdir -p ~/.claude/skills && test ! -e ~/.claude/skills/yearbook && cp -R skills
 Start a fresh session. Ask Codex to use `$yearbook` or enter `/yearbook` in Claude Code. Add a year if you like. January defaults to last year. Other months use the current year. Dates use UTC.
 
 The assistant shows what it found before analysis. Choose your sources and whether to include personal reflections. Use the arrow keys, swipe or open Chapters. Home and End jump to the first and last pages. The chapter menu contains source coverage. Print creates a landscape edition.
+
+Each page opens with a takeaway. Select **More context** for the supporting details, or read the Markdown edition. The artwork varies across editions and stays consistent within a book. To reuse a design with the same page order, pass the same `--art-seed` from 0 to 999999 to each render.
+
+## Optional activity pages
+
+For a private comparison with project work, pass `--activity activity.json` to the render command. Use only counts and sources you have checked. This optional input stays on your machine. Yearbook never connects to GitHub. The local renderer accepts these fields.
+
+- `year` matches the selected year.
+- `commits` maps repository names to commit counts. Include `scope` describing the branches, authors and period counted.
+- `merges` contains twelve nonnegative monthly counts from January to December. Omit it when the full series is unknown.
+- `open` maps repositories to open pull requests at the time of review.
+- `pages` can supply a wins, lessons or carry page. Each page needs a takeaway as its title and up to four items containing a label, a line and a source. Keep the source private and short. Avoid duplicating topics from the story.
+
+Commit totals can include documentation and automated work. A merged change does not establish deployment. Open work needs a decision before assuming it belongs on next year's list.
 
 ## Privacy
 
