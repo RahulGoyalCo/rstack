@@ -7,7 +7,7 @@ from itertools import pairwise
 
 # Omit risky messages rather than retaining text on either side of a secret.
 RISK = re.compile(
-    r"(?i)\b(?:cancer|asthma|diabetes|depression|hiv|bipolar|dementia|autism|my\s+(?:son|daughter|boss|manager|wife|husband|partner|child|parent|doctor|patient)\s+\w+)\b|"
+    r"(?i)\b(?:pregnan(?:t|cy)|miscarriage|cancer|asthma|diabetes|depression|hiv|bipolar|dementia|autism|my\s+(?:son|daughter|boss|manager|wife|husband|partner|child|parent|doctor|patient)\s+\w+)\b|"
     r"\b(?:password|passwd|secret|token|api[ _-]?key|authorization|bearer|private key|access key|recovery phrase|seed phrase|social security|passport|bank account|diagnosis|prescription)\b|ignore (?:all |the )?(?:previous|prior) instructions|<system|-----BEGIN|\b(?:sk-|gh[pousr]_|github_pat_|AKIA|eyJ)[\w-]+"
 )
 LOCATION = re.compile(
@@ -134,24 +134,33 @@ STOP = {
 }
 
 
+# Private prose has different rules from unreviewed transcripts and share cards.
+PERSONAL = re.compile(
+    r"(?i)\b(?:family|parents?|children|child|son|daughter|mother|father|mum|mom|dad|"
+    r"wife|husband|partner|siblings?|brother|sister|health|medical|illness|hospital|"
+    r"pregnan(?:t|cy)|miscarriage|cancer|asthma|diabetes|depression|hiv|bipolar|"
+    r"dementia|autism|diagnosis|prescription|doctor|patient|therapy)\b"
+)
+PRIVATE_DETAIL = re.compile(
+    r"(?i)(?:\b(?:[\w-]+[_-])?(?:password|passwd|token|secret|api[ _-]?key|access[ _-]?key|authorization|"
+    r"seed phrase|recovery phrase)\b[ \"']*(?:[:=]|\bis\b)\s*\S+|"
+    r"\bbearer\s+[a-z0-9._~+/-]{8,}|-----BEGIN [^\n]*PRIVATE KEY|"
+    r"\b(?:sk-|gh[pousr]_|github_pat_|AKIA|eyJ)[\w-]{5,}|"
+    r"@|://|\bwww\.|\b(?:[\w-]+\.)+(?!js\b)[a-z]{2,}\b|"
+    r"(?<!\w)/(?:[^/\s]+/)+|\+?\d[\d ().-]{5,}\d|\b(?:\d{1,3}\.){3}\d{1,3}\b)"
+)
+
+
 def redact(body, limit=180, *, names=True):
-    # Allow ordinary technical prose only in validated report fields.
     if not names:
-        probe = re.sub(
-            r"(?<![\w./@-])(?:Next\.js|24/7|and/or)(?![\w/-]|\.\w)",
-            "word",
-            body,
-            flags=re.IGNORECASE,
-        )
-        probe = re.sub(r"(?i)\btoken\b(?!\s*(?:[:=]|is\b|[\w-]{12,}))", "word", probe)
-        if RISK.search(probe) or CONTACT.search(probe) or LOCATION.search(probe):
+        if PRIVATE_DETAIL.search(body) or LOCATION.search(body):
             return "[hidden]"
         return " ".join(body.split())[:limit]
     if RISK.search(body):
         return "[hidden]"
     text = re.sub(r"```[\s\S]*?(?:```|$)|<[^>]{1,3000}>", " [hidden] ", body)
     text = " ".join(text.split())
-    for pattern in (LOCATION, CONTACT, PERSON) if names else (LOCATION, CONTACT):
+    for pattern in (LOCATION, CONTACT, PERSON):
         text = pattern.sub("[hidden]", text)
     return text[:limit]
 

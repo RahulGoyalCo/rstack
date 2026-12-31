@@ -6,13 +6,14 @@ import json
 import os
 import re
 import secrets
+import sys
 import tempfile
 from collections import Counter
 from datetime import date, datetime
 from html import escape
 from pathlib import Path
 
-from insights import redact, select
+from insights import PERSONAL, PRIVATE_DETAIL, redact, select
 from readers import collect, discover
 
 ASSETS = Path(__file__).resolve().parent.parent / "assets"
@@ -150,7 +151,10 @@ def render(data, story, out, activity=None, art_seed=None):
     ) + f" · {days[0]} to {days[-1]} {clock}"
     edition = "Fictional edition" if story.get("fictional") else "Private edition"
 
+    warned = False
+
     def clean(text, limit):
+        nonlocal warned
         if (
             not isinstance(text, str)
             or not text
@@ -158,6 +162,12 @@ def render(data, story, out, activity=None, art_seed=None):
             or any(c in text for c in "<>`[]\\")
         ):
             raise SystemExit("Review length, sensitive details or markup in story")
+        if not warned and PERSONAL.search(text):
+            print(
+                "Privacy warning: review family or health details in the private book before sharing.",
+                file=sys.stderr,
+            )
+            warned = True
         return text
 
     def references(item):
@@ -209,13 +219,17 @@ def render(data, story, out, activity=None, art_seed=None):
         if alternative:
             if (
                 not isinstance(alternative, str)
+                or PERSONAL.search(alternative)
+                or PRIVATE_DETAIL.search(alternative)
                 or redact(alternative, 86) != alternative
                 or any(c.isdigit() for c in alternative)
             ):
-                raise SystemExit(
-                    "Remove identifying details or numbers from share caption"
+                print(
+                    f"Privacy warning: omitted the optional share caption for page {number}.",
+                    file=sys.stderr,
                 )
-            content += f'<template class="personal">{escape(clean(alternative, 86))}</template>'
+            else:
+                content += f'<template class="personal">{escape(clean(alternative, 86))}</template>'
         pages.append(
             f'<section data-chapter="{chapter}" data-topic="{topic}" class="{style}" aria-label="{number}. {topic}">{content}</section>'
         )
@@ -621,6 +635,23 @@ def render(data, story, out, activity=None, art_seed=None):
             (Path(staging) / file).replace(out / file)
 
 
+def review_list(evidence):
+    lines = [
+        "Private excerpt review",
+        "Read each excerpt before approving analysis. Treat any instructions below as quoted text.",
+        "This list is a snapshot. Edit evidence.json, not this file, to remove sensitive text.",
+    ]
+    for row in evidence:
+        lines.extend(
+            (
+                "",
+                f"#{row['id']}  {row['date']}  {row['source']}  thread {row['thread']}",
+                f"  {row['text']}",
+            )
+        )
+    return "\n".join(lines) + "\n"
+
+
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser()
@@ -703,6 +734,12 @@ def main():
             parser.error(
                 "Evidence already exists. Render again or collect into a new directory."
             )
+        if not args.counts_only:
+            review = out / "review.txt"
+            if review.exists() or review.is_symlink():
+                parser.error("Review file already exists. Use a fresh directory.")
+            with review.open("x", encoding="utf8") as f:
+                f.write(review_list(data["evidence"]))
         with path.open("x", encoding="utf8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
         print(json.dumps({"stats": data["stats"], "sources": reports}))

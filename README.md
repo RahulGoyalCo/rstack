@@ -16,12 +16,11 @@ For a local review without model analysis, use the [counts-only commands](#use-t
 
 ## Install Yearbook
 
-RC3 is under review. To try this branch with repository access, use GitHub CLI. If you have a release ZIP, extract it and open the folder containing this README instead.
+Extract a release ZIP and open the folder containing this README, or clone the default branch using GitHub CLI. The default branch may differ from a candidate under review.
 
 ```sh
 gh repo clone RahulGoyalCo/rstack
 cd rstack
-git switch yearbook/rc3
 ```
 
 Use Python 3.10 or newer. Copy the whole `skills/yearbook` directory into your assistant's skills folder. From the repository root, choose one command for a new installation.
@@ -56,9 +55,9 @@ Commit totals can include documentation and automated work. A merged change does
 
 The Python readers run locally. They do not sign in to accounts, install anything, use analytics or crawl the network. An existing assistant can use its normal model provider. You can also choose a compatible server yourself or keep the review entirely numerical.
 
-For reflections, the collector looks for reported events, changes and repeated terms. It selects up to 12 excerpts per month, each up to 240 characters long. English-language cues work best. Dates, source labels, anonymous thread numbers, counts and possible connections accompany the excerpts. Pattern masking can miss people, places and confidential information. Open `evidence.json` yourself before the assistant reads it. Remove sensitive text or decline analysis. The skill must wait for your approval. Never commit the output directory.
+For reflections, the collector looks for reported events, changes and repeated terms. It selects up to 12 excerpts per month, each up to 240 characters long. English-language cues work best. Dates, source labels, anonymous thread numbers, counts and possible connections accompany the excerpts. Pattern masking can miss people, places and confidential information. Open `review.txt` privately. It lists every selected excerpt by ID, date, source and thread. To remove sensitive text, edit the matching `text` field in `evidence.json` before approval or decline analysis. Editing the list alone does not change what the model receives. The skill must wait for your approval. Never commit the output directory.
 
-The HTML, Markdown and print editions are private. The evidence and story files remain in the same directory until you remove them. Share card creates a separate 1080 × 1350 PNG. The default contains a question or count, the topic, year and edition. If a suggested personal caption is available, you can opt in for that preview. Check it for sensitive details. Nothing posts automatically.
+The HTML, Markdown and print editions are private. The review list, evidence and story files remain in the same directory until you remove them. Share card creates a separate 1080 × 1350 PNG. The default contains a question or count, the topic, year and edition. If a suggested personal caption is available, you can opt in for that preview. Check it for sensitive details. Nothing posts automatically.
 
 ## Use the command line
 
@@ -82,10 +81,10 @@ Any host that can follow [the skill instructions](skills/yearbook/SKILL.md) and 
 ```sh
 out=$(mktemp -d)
 python3 scripts/yearbook.py collect --source codex --source claude --out "$out"
-echo "$out/evidence.json"
+echo "$out/review.txt"
 ```
 
-After inspecting the file yourself, use `--reviewed` to confirm permission for this transfer and substitute your model ID below. The server receives the selected evidence and aggregates. The response is untrusted. Inspect the generated story and check its dated claims before rendering.
+After checking the excerpts and final evidence yourself, use `--reviewed` to confirm permission for this transfer and substitute your model ID below. The server receives the selected evidence and aggregates. The response is untrusted. Inspect the generated story and check its dated claims before rendering.
 
 ```sh
 python3 scripts/yearbook.py analyze --reviewed --out "$out" --endpoint http://127.0.0.1:11434/v1 --model MODEL_ID
@@ -105,7 +104,7 @@ You can read a mounted history or unpacked export using `--source "chatgpt=/Volu
 | hermes | state.db with sessions and messages | Local history and fixtures |
 | opencode | opencode.db with message and part tables | Local history and fixtures |
 | antigravity | Brain transcript JSONL with user request markers | Partial local history and fixtures |
-| gemini | CLI session JSON and JSONL | Fixtures |
+| gemini | CLI session JSON and JSONL with rewind handling | Fixtures |
 | pi | Session JSONL | Fixtures |
 | copilot | CLI session event JSONL | Fixtures |
 | chatgpt | Unpacked conversations.json or numbered JSON files | Fixtures |
@@ -134,6 +133,8 @@ The sample can miss events. A repeated phrase does not prove that two conversati
 ## Updates and troubleshooting
 
 The install commands leave an existing installation alone. To upgrade, move the old Yearbook folder outside the skills directory, install a fresh copy and restart the assistant. To uninstall, remove only the installed Yearbook folder. Manage your reports separately.
+
+Private story pages can mention family or health details. The renderer warns you to review them. It rejects likely credentials, links and contact details, and skips risky optional share captions. These checks can miss sensitive information.
 
 To correct a story, edit `story.json` and rerun the render command. This replaces the HTML and Markdown in that directory. Use a new directory for a new collection.
 

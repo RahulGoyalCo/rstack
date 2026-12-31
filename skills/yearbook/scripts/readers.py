@@ -254,7 +254,85 @@ def codex_text(body):
     ).strip()
 
 
+def gemini_rows(path, report):
+    """Replay the journal before counting. Non-user IDs can be rewind targets."""
+    sid = str(path)
+    active = {}
+    for record in documents(path, report):
+        if not isinstance(record, dict):
+            report["errors"] += 1
+            continue
+        sid = record.get("sessionId") or sid
+        if record.get("kind") == "subagent":
+            report["automated"] += 1
+            return
+        if "$rewindTo" in record:
+            target = record["$rewindTo"]
+            # Gemini discards the target too and clears unknown checkpoints.
+            if not isinstance(target, str) or target not in active:
+                if target:
+                    report["errors"] += 1
+                active.clear()
+            else:
+                while active.popitem()[0] != target:
+                    pass
+            continue
+        patch = record.get("$patch")
+        if isinstance(patch, dict):
+            if any(
+                not isinstance(patch.get(field, []), list)
+                for field in ("removeIds", "orderIds")
+            ):
+                report["errors"] += 1
+                continue
+            for key in patch.get("removeIds", []):
+                if isinstance(key, str):
+                    active.pop(key, None)
+            for key in patch.get("orderIds", []):
+                if isinstance(key, str) and key in active:
+                    active[key] = active.pop(key)
+            continue
+        messages = record.get("messages", [record])
+        if not isinstance(messages, list):
+            report["errors"] += 1
+            continue
+        for m in messages:
+            if not isinstance(m, dict) or not m.get("type"):
+                continue
+            key = m.get("id")
+            if not isinstance(key, str) or not key:
+                key = object()
+            active[key] = None
+            if m["type"] != "user":
+                continue
+            try:
+                body = extract(m.get("displayContent") or m.get("content")).strip()
+            except (TypeError, AttributeError):
+                report["errors"] += 1
+                continue
+            if (
+                m.get("isSynthetic")
+                or m.get("isSystem")
+                or m.get("isCommand")
+                or m.get("isSlashCommand")
+                or body.startswith(
+                    (
+                        "<session_context>",
+                        "This is the Gemini CLI. We are setting up the context",
+                    )
+                )
+                or re.match(r"^/[\w:.-]+(?:\s|$)", body)
+            ):
+                report["excluded"] += 1
+                continue
+            active[key] = (sid, m.get("timestamp"), body)
+    yield from (row for row in active.values() if row is not None)
+
+
 def rows(name, path, report):
+    if name == "gemini":
+        yield from gemini_rows(path, report)
+        return
     if name in ("hermes", "opencode"):
         yield from database_rows(name, path, report)
         return
@@ -292,17 +370,6 @@ def rows(name, path, report):
                     yield from export_rows(name, chat, report)
                 except (KeyError, TypeError, AttributeError):
                     report["errors"] += 1
-        elif name == "gemini":
-            if not isinstance(item, dict):
-                report["errors"] += 1
-                continue
-            sid = item.get("sessionId") or sid
-            if item.get("kind") == "subagent":
-                report["automated"] += 1
-                return
-            for m in item.get("messages", [item]):
-                if isinstance(m, dict) and m.get("type") == "user":
-                    yield sid, m.get("timestamp"), extract(m.get("content"))
         elif name == "codex":
             p = item.get("payload") or {}
             kind = item.get("type")

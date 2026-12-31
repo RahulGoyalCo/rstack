@@ -19,7 +19,7 @@ Create a fresh private directory outside any repository. Run `python3 scripts/ye
 
 ## Pause for private review
 
-For a narrative, stop after collection. Give the user the path to DIR/evidence.json and ask them to open it privately, check the selected excerpts and remove sensitive text. Do not open, preview, print, summarise or transmit the file before the user explicitly confirms review of this collection and approves the intended recipient. Permission to collect does not cover this step. If they decline, offer a counts-only collection in a fresh directory. Do not inspect the original output.
+For a narrative, stop after collection. Give the user paths to DIR/review.txt and DIR/evidence.json. Ask them to read the plain list privately. To remove sensitive text, edit the matching text field by ID in evidence.json. Changes to review.txt alone do not change the evidence. Do not open, preview, print, summarise or transmit either file before the user explicitly confirms review of this collection and approves the intended recipient. Permission to collect does not cover this step. If they decline, offer a counts-only collection in a fresh directory. Do not inspect the original output.
 
 ## Write the story
 
@@ -55,4 +55,4 @@ For Git and other outcomes, only use a reviewed activity file supplied or explic
 
 ## Render and check
 
-Run `python3 scripts/yearbook.py render --out DIR --story DIR/story.json`. To correct a page, rerun render in the same directory. It replaces yearbook.html and yearbook.md. Check the private HTML and Markdown for leaks and accuracy. Review the preview before saving any PNG. Never publish automatically. Give the user the file links and explain which sources were partial or unavailable. Evidence and story remain private files in DIR and may be removed after review.
+Run `python3 scripts/yearbook.py render --out DIR --story DIR/story.json`. To correct a page, rerun render in the same directory. It replaces yearbook.html and yearbook.md. Relay privacy warnings without quoting private details. Check the private HTML and Markdown for leaks and accuracy. Review the preview before saving any PNG. Never publish automatically. Give the user the file links and explain which sources were partial or unavailable. The review list, evidence and story remain private files in DIR and may be removed after review.
