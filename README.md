@@ -4,7 +4,20 @@ A collection of skills for AI assistants. The first is **Yearbook 1.0.0-rc.2**, 
 
 Yearbook follows questions across assistants and months. You can see when an interest first appeared, how you approached it later and what you reported finishing. The report opens as a standalone HTML book with a Markdown edition beside it.
 
+## Inside the book
+
+The full review can span five chapters and up to 20 pages. The chapters follow your activity, recurring interests, work you reported finishing, patterns you may have missed and decisions for the year ahead. A lesson or an open project earns a page only when the history supports it.
+
+For a local review without model analysis, use the [counts-only commands](#use-the-command-line). For a personal narrative, check [privacy](#privacy) and [reader coverage](#reader-coverage) first.
+
 ## Install Yearbook
+
+Extract the release ZIP and open the folder containing this README, or use GitHub CLI to check out the candidate.
+
+```sh
+gh repo clone RahulGoyalCo/rstack -- --branch yearbook-v1.0.0-rc.2 --depth 1
+cd rstack
+```
 
 Use Python 3.10 or newer. Copy the whole `skills/yearbook` directory into your assistant's skills folder. From the repository root, choose one command for a new installation.
 
@@ -104,5 +117,13 @@ Codex skill discovery and Claude Code command expansion were checked in isolated
 A conversation is a source thread with an included prompt. Where an export has no conversation ID, records may share a file-level identifier. The collector skips known automated sessions, assistant replies and tool wrappers. Identical prompts at the same time from the same source count once. Changed timestamps can defeat this check. Missing dates, truncated histories and unsupported versions reduce coverage.
 
 The sample can miss events. A repeated phrase does not prove that two conversations are related. A plan does not establish completion. Review the dates and descriptions before relying on a conclusion.
+
+## Updates and troubleshooting
+
+The install commands leave an existing installation alone. To upgrade, move the old Yearbook folder outside the skills directory, install a fresh copy and restart the assistant. To uninstall, remove only the installed Yearbook folder. Manage your reports separately.
+
+If a source looks incomplete, check the year, the source path and the audit totals before generating a story. For compressed Codex sessions, check that the Python interpreter running Yearbook can read Zstandard. If the assistant cannot find the skill, look for `yearbook/SKILL.md` directly under the skills directory.
+
+For bug reports, include the Yearbook version, Python version, host, source format and steps using invented data. Keep transcripts, exports, evidence, reports and credentials out of issues and pull requests. Report suspected data exposure privately to the maintainer.
 
 [MIT licence](LICENSE)
