@@ -3,7 +3,7 @@ name: yearbook
 description: Create an illustrated annual retrospective across accessible AI conversation histories and exports. Use for Yearbook, a year in AI chats, or a private annual reflection.
 ---
 
-# Yearbook 1.0.0-rc.4
+# Yearbook v1.0
 
 Run from this skill's directory with Python 3.10+. The invoking assistant is independent of history sources. Use the requested year or the previous year in January and the current year otherwise, in local time. Handle the whole review in one invocation.
 

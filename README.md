@@ -1,6 +1,6 @@
 # RStack
 
-A collection of skills for AI assistants. The first is **Yearbook 1.0.0-rc.4**, an illustrated annual review of your AI conversations.
+A collection of skills for AI assistants. The first is **Yearbook v1.0**, an illustrated annual review of your AI conversations.
 
 > **Check your history first.** [Claude Code keeps local CLI transcripts for 30 days by default](https://code.claude.com/docs/en/data-usage). For future reviews, you can set [`"cleanupPeriodDays": 400`](https://code.claude.com/docs/en/settings-reference#cleanupperioddays) in `~/.claude/settings.json`. This keeps sensitive plaintext on disk longer and cannot restore deleted sessions. A [ChatGPT or Claude export ZIP](#add-an-export) can add coverage from those services. It cannot recover deleted CLI transcripts.
 
@@ -26,7 +26,7 @@ For a local review without model analysis, use the [counts-only commands](#use-t
 
 ## Install Yearbook
 
-Extract a release ZIP and open the folder containing this README, or clone the default branch using GitHub CLI. The default branch may differ from a candidate under review.
+Extract the [v1.0 ZIP](https://github.com/RahulGoyalCo/rstack/releases/download/v1.0/rstack-v1.0.zip) and open the folder containing this README, or clone the repository using GitHub CLI.
 
 ```sh
 gh repo clone RahulGoyalCo/rstack
@@ -177,10 +177,10 @@ To correct a story, edit `story.json` and rerun the render command. This replace
 
 If a source looks incomplete, check the year, the source path and the audit totals before generating a story. For compressed Codex sessions, check that the Python interpreter running Yearbook can read Zstandard. If the assistant cannot find the skill, look for `yearbook/SKILL.md` directly under the skills directory.
 
-For bug reports, include the Yearbook version, Python version, host, source format and steps using invented data. Keep transcripts, exports, evidence, reports and credentials out of issues and pull requests. Report suspected data exposure privately to the maintainer.
+For bug reports, include the Yearbook version, Python version, host, source format and steps using invented data. Keep transcripts, exports, evidence, reports and credentials out of issues and pull requests. For suspected data exposure, [report a vulnerability privately on GitHub](https://github.com/RahulGoyalCo/rstack/security/advisories/new). Use invented examples and leave out personal data.
 
 ## Roadmap
 
-Yearbook is the only skill in this candidate. Future ideas include Echoes for recurring habits, Flashback for forgotten decisions and Dear Me for letters to your future self.
+Yearbook is the first skill in RStack v1.0. Each new skill starts a new major version. Updates to existing skills increment the second number. Future ideas include Echoes for recurring habits, Flashback for forgotten decisions and Dear Me for letters to your future self.
 
 [MIT licence](LICENSE)
