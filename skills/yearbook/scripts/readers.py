@@ -311,6 +311,9 @@ def codex_text(body):
     ).strip()
 
 
+GEMINI_HOOK = re.compile(r"^<hook_context(?:\s|/?>)", re.IGNORECASE)
+
+
 def gemini_rows(path, report):
     """Replay the journal before counting. Non-user IDs can be rewind targets."""
     sid = str(path)
@@ -363,7 +366,8 @@ def gemini_rows(path, report):
             if m["type"] != "user":
                 continue
             try:
-                body = extract(m.get("displayContent") or m.get("content")).strip()
+                raw = extract(m.get("content")).strip()
+                body = extract(m.get("displayContent")).strip() or raw
             except (TypeError, AttributeError):
                 report["errors"] += 1
                 continue
@@ -372,6 +376,8 @@ def gemini_rows(path, report):
                 or m.get("isSystem")
                 or m.get("isCommand")
                 or m.get("isSlashCommand")
+                or GEMINI_HOOK.match(raw)
+                or GEMINI_HOOK.match(body)
                 or body.startswith(
                     (
                         "<session_context>",

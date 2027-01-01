@@ -286,7 +286,7 @@
         color: #fff3d9;
         --accent: #f6c689;
       }
-      .story[data-chapter="4"] aside {
+      .story:is(.pattern, .award, .contrast, .tension) aside {
         color: #ddd5c6;
         border-color: #ffffff52;
       }
@@ -584,7 +584,7 @@
           margin: 16px 0 20px;
         }
         aside {
-          font-size: 10px;
+          font-size: 12px;
         }
         .letter .copy {
           width: 87%;
@@ -789,9 +789,6 @@
       }
       .story.blindspot canvas {
         inset: 0 0 0 auto;
-      }
-      .story.blindspot aside {
-        color: #50594f;
       }
       .chapter {
         font: 600 12px/1.4 Arial;

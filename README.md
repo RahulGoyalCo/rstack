@@ -1,6 +1,6 @@
 # RStack
 
-A collection of skills for AI assistants. The first is **Yearbook v1.0**, an illustrated annual review of your AI conversations.
+A collection of skills for AI assistants. The first is **Yearbook**, an illustrated annual review of your AI conversations.
 
 > **Check your history first.** [Claude Code keeps local CLI transcripts for 30 days by default](https://code.claude.com/docs/en/data-usage). For future reviews, you can set [`"cleanupPeriodDays": 400`](https://code.claude.com/docs/en/settings-reference#cleanupperioddays) in `~/.claude/settings.json`. This keeps sensitive plaintext on disk longer and cannot restore deleted sessions. A [ChatGPT or Claude export ZIP](#add-an-export) can add coverage from those services. It cannot recover deleted CLI transcripts.
 
@@ -25,6 +25,8 @@ The full review can span five chapters and up to 20 pages. The chapters follow y
 For a local review without model analysis, use the [counts-only commands](#use-the-command-line). For a personal narrative, check [privacy](#privacy) and [reader coverage](#reader-coverage) first.
 
 ## Install Yearbook
+
+The latest release is v1.0. The default branch contains the upcoming v1.1 fixes for Lessons page contrast, filenames in stories and Gemini CLI hook filtering.
 
 Extract the [v1.0 ZIP](https://github.com/RahulGoyalCo/rstack/releases/download/v1.0/rstack-v1.0.zip) and open the folder containing this README, or clone the repository using GitHub CLI.
 

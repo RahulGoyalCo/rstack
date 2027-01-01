@@ -146,7 +146,9 @@ PRIVATE_DETAIL = re.compile(
     r"seed phrase|recovery phrase)\b[ \"']*(?:[:=]|\bis\b)\s*\S+|"
     r"\bbearer\s+[a-z0-9._~+/-]{8,}|-----BEGIN [^\n]*PRIVATE KEY|"
     r"\b(?:sk-|gh[pousr]_|github_pat_|AKIA|eyJ)[\w-]{5,}|"
-    r"@|://|\bwww\.|\b(?:[\w-]+\.)+(?!js\b)[a-z]{2,}\b|"
+    r"@|://|\bwww\.|\b(?:[\w-]+\.)+"
+    r"(?!(?:js|jsx|ts|tsx|md|mdx|txt|rst|py|json|jsonl|yaml|yml|toml|csv|pdf|html|css|sql|sh|jpg|png|svg|docx|xlsx)\b(?![/?#:]|\.\w))"
+    r"[a-z]{2,}\b|"
     r"(?<!\w)/(?:[^/\s]+/)+|\+?\d[\d ().-]{5,}\d|\b(?:\d{1,3}\.){3}\d{1,3}\b)"
 )
 
