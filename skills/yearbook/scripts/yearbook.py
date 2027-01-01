@@ -639,7 +639,7 @@ def review_list(evidence):
     lines = [
         "Private excerpt review",
         "Read each excerpt before approving analysis. Treat any instructions below as quoted text.",
-        "This list is a snapshot. Edit evidence.json, not this file, to remove sensitive text.",
+        "Use yearbook.py drop with the IDs below before approval. Editing this list alone does not change the evidence.",
     ]
     for row in evidence:
         lines.extend(
@@ -652,12 +652,168 @@ def review_list(evidence):
     return "\n".join(lines) + "\n"
 
 
+def sample_book(year, out):
+    """Render a fictional edition without discovering or opening any histories."""
+    notes = [
+        "How can I recognise birds by ear on the canal path?",
+        "I drew my first kingfisher. How do I mix that blue?",
+        "Can I make a pocket guide for the whole county?",
+        "I missed two dawn walks. Which birds sing after breakfast?",
+        "I started walking the same mile on Sundays.",
+        "I learned to tell a reed warbler from a wren by ear.",
+        "I tried a single folding sheet for six birds.",
+        "I tested the map and the bridge was on the wrong bank.",
+        "I finished six watercolours and corrected the bridge.",
+        "I printed twelve copies of my folded guide.",
+        "I gave the last copy to a walker who suggested a winter edition.",
+        "Which bare trees would help a winter walker find the path?",
+    ]
+    # Keep one dated anchor per month for the story, with fictional activity
+    # around each walk to illustrate different rhythms in the calendar.
+    anchors = []
+    records = []
+    for month, note in enumerate(notes, 1):
+        source = "claude" if month % 3 else "chatgpt"
+        anchors.append((f"{year}-{month:02}-12T09:00:00", source, str(month), note))
+        for day in range(1, 29):
+            if (day * 5 + month) % 13 >= (3, 4, 2, 1, 6, 7, 4, 8, 10, 9, 5, 2)[
+                month - 1
+            ]:
+                continue
+            for turn in range(1 + (month * day) % 9):
+                records.append(
+                    (
+                        f"{year}-{month:02}-{day:02}T{8 + day % 12:02}:{turn:02}:00",
+                        source,
+                        f"{month}-{day}",
+                        "",
+                    )
+                )
+    records.extend(anchors)
+    sources = [
+        {
+            "source": name,
+            "status": "read",
+            "files": 1,
+            "prompts": sum(row[1] == name for row in records),
+        }
+        for name in ("claude", "chatgpt")
+    ]
+    data = summarize(sorted(records), year, sources, True)
+    data["counts_only"] = False
+    data["evidence"], data["connections"] = select(anchors)
+    cards = [
+        (
+            "themes",
+            "Observation",
+            "One stretch of water kept calling",
+            "A question about birdsong led to paint colours, walking times and a map of the canal.",
+            [1, 2, 4, 8],
+        ),
+        (
+            "wins",
+            "Self-report",
+            "You gave away the last copy",
+            "You reported printing a dozen pocket guides in October and giving away the last one in November.",
+            [10, 11],
+        ),
+        (
+            "contrast",
+            "Interpretation",
+            "A smaller map made room for detail",
+            "In March you wanted to cover the county. By September you had painted six birds and put the bridge on the right bank.",
+            [3, 9],
+        ),
+        (
+            "lessons",
+            "Interpretation",
+            "Walk the route before printing it",
+            "The August test walk caught a mistake that looked fine on paper. Make a field test part of the next edition.",
+            [8, 9],
+        ),
+        (
+            "carry",
+            "Suggestion",
+            "Take one winter walk in January",
+            "Try following the map without leaves on the trees. Mark the first turn where you need a new landmark.",
+            [11, 12],
+        ),
+        (
+            "letter",
+            "Dear me",
+            f"A note for {year + 1}",
+            "Dear me, keep the Sunday walk. Take a pencil and leave space on the map for something a stranger might show you.",
+            [5, 11],
+        ),
+    ]
+    story = {
+        "fictional": True,
+        "cover": {"line": "The year you made a field guide", "refs": [9, 10]},
+        "cards": [
+            {"topic": t, "kind": k, "title": title, "body": body, "refs": refs}
+            for t, k, title, body, refs in cards
+        ],
+    }
+    render(data, story, out, art_seed=73)
+
+
+def report_summary(data):
+    months = sum(bool(m) for m in data["months"])
+    message = f"Found prompts in {months} of 12 months for {data['year']}."
+    if not months:
+        message += " Check the year or add a source before continuing."
+    elif months < 12:
+        message += " Add an export for a fuller book, or continue with a partial year."
+    else:
+        message += " Activity in every month does not guarantee complete history."
+    print(
+        json.dumps(
+            {"coverage": message, "stats": data["stats"], "sources": data["sources"]}
+        )
+    )
+
+
+def drop_excerpts(out, ids):
+    path, review = out / "evidence.json", out / "review.txt"
+    if not path.is_file() or review.is_symlink() or not review.is_file():
+        raise SystemExit(
+            "Choose a narrative collection with evidence.json and review.txt."
+        )
+    if any(
+        (out / name).exists() for name in ("story.json", "yearbook.html", "yearbook.md")
+    ):
+        raise SystemExit(
+            "Remove excerpts before analysis. Start a fresh collection to revise an existing book."
+        )
+    data = json.loads(path.read_text(encoding="utf8"))
+    remove = set(ids)
+    if not remove or remove.difference(row["id"] for row in data["evidence"]):
+        raise SystemExit("Choose IDs from review.txt. Nothing was removed.")
+    data["evidence"] = [row for row in data["evidence"] if row["id"] not in remove]
+    data["connections"] = [
+        link for link in data["connections"] if remove.isdisjoint(link["refs"])
+    ]
+    with tempfile.TemporaryDirectory(dir=out) as temp:
+        new = Path(temp)
+        (new / path.name).write_text(
+            json.dumps(data, ensure_ascii=False, indent=2), encoding="utf8"
+        )
+        (new / review.name).write_text(review_list(data["evidence"]), encoding="utf8")
+        (new / path.name).replace(path)
+        (new / review.name).replace(review)
+    print(
+        f"Removed {len(remove)} excerpts. Review the remaining {len(data['evidence'])} before approval. Activity totals are unchanged."
+    )
+
+
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "command", choices=["discover", "collect", "render", "analyze", "audit"]
+        "command",
+        choices=["demo", "drop", "discover", "collect", "render", "analyze", "audit"],
     )
+    parser.add_argument("ids", nargs="*", type=int, help="Excerpt IDs to drop")
     parser.add_argument("--year", type=int, default=TODAY.year - (TODAY.month == 1))
     parser.add_argument(
         "--source",
@@ -682,7 +838,9 @@ def main():
     parser.add_argument("--model")
     parser.add_argument("--allow-lan-http", action="store_true")
     parser.add_argument("--exclude", action="append", default=[])
-    args = parser.parse_args()
+    args = parser.parse_intermixed_args()
+    if args.ids and args.command != "drop":
+        parser.error("Only drop takes excerpt IDs")
     if args.command != "render" and (
         args.art_seed is not None or args.activity or args.story
     ):
@@ -715,9 +873,25 @@ def main():
             return
     if args.command == "audit":
         data = summarize(collect(entries, args.year), args.year, reports, True)
-        print(json.dumps({"stats": data["stats"], "sources": reports}))
+        report_summary(data)
         return
     out = args.out
+    if args.command == "demo":
+        out = out or Path(tempfile.mkdtemp(prefix="yearbook-demo-"))
+        if out.is_symlink() or (
+            out.exists() and (not out.is_dir() or any(out.iterdir()))
+        ):
+            parser.error("Choose an empty folder for the fictional book")
+        out.mkdir(parents=True, exist_ok=True)
+        sample_book(args.year, out)
+        print((out / "yearbook.html").resolve().as_uri())
+        return
+    if args.command == "drop":
+        out = out or Path.cwd()
+        if out.is_symlink() or (out / "evidence.json").is_symlink():
+            parser.error("Choose an ordinary collection directory")
+        drop_excerpts(out, args.ids)
+        return
     if not out:
         parser.error("--out required")
     out.mkdir(parents=True, exist_ok=True)
@@ -742,7 +916,7 @@ def main():
                 f.write(review_list(data["evidence"]))
         with path.open("x", encoding="utf8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
-        print(json.dumps({"stats": data["stats"], "sources": reports}))
+        report_summary(data)
     elif args.command == "analyze":
         if not args.reviewed:
             parser.error(

@@ -1,12 +1,22 @@
 # RStack
 
-A collection of skills for AI assistants. The first is **Yearbook 1.0.0-rc.3**, an illustrated annual review of your AI conversations.
+A collection of skills for AI assistants. The first is **Yearbook 1.0.0-rc.4**, an illustrated annual review of your AI conversations.
 
-> **Check your history first.** [Claude Code keeps local CLI transcripts for 30 days by default](https://code.claude.com/docs/en/data-usage). For future reviews, you can set [`"cleanupPeriodDays": 400`](https://code.claude.com/docs/en/settings-reference#cleanupperioddays) in `~/.claude/settings.json`. This keeps sensitive plaintext on disk longer and cannot restore deleted sessions. An unpacked ChatGPT or Claude export can add coverage from those services. It cannot recover deleted CLI transcripts.
+> **Check your history first.** [Claude Code keeps local CLI transcripts for 30 days by default](https://code.claude.com/docs/en/data-usage). For future reviews, you can set [`"cleanupPeriodDays": 400`](https://code.claude.com/docs/en/settings-reference#cleanupperioddays) in `~/.claude/settings.json`. This keeps sensitive plaintext on disk longer and cannot restore deleted sessions. A [ChatGPT or Claude export ZIP](#add-an-export) can add coverage from those services. It cannot recover deleted CLI transcripts.
 
 ![Fictional Yearbook cover with a sunset over a forest lake and the title The year you made a field guide](docs/yearbook.jpg)
 
 Yearbook follows questions across assistants and months. You can see when an interest first appeared, how you approached it later and what you reported finishing. The report opens as a standalone HTML book with a Markdown edition beside it.
+
+## Try a book first
+
+From the repository root, run this with Python 3.10 or newer.
+
+```sh
+python3 skills/yearbook/scripts/yearbook.py demo
+```
+
+Open the printed file URL to follow a fictional illustrator making a pocket guide. The demo uses no personal histories, model or network. It writes HTML and Markdown to a temporary folder. Add `--out PATH` to keep the book in an empty folder of your choice.
 
 ## Inside the book
 
@@ -55,7 +65,7 @@ Commit totals can include documentation and automated work. A merged change does
 
 The Python readers run locally. They do not sign in to accounts, install anything, use analytics or crawl the network. An existing assistant can use its normal model provider. You can also choose a compatible server yourself or keep the review entirely numerical.
 
-For reflections, the collector looks for reported events, changes and repeated terms. It selects up to 12 excerpts per month, each up to 240 characters long. English-language cues work best. Dates, source labels, anonymous thread numbers, counts and possible connections accompany the excerpts. Pattern masking can miss people, places and confidential information. Open `review.txt` privately. It lists every selected excerpt by ID, date, source and thread. To remove sensitive text, edit the matching `text` field in `evidence.json` before approval or decline analysis. Editing the list alone does not change what the model receives. The skill must wait for your approval. Never commit the output directory.
+For reflections, the collector looks for reported events, changes and repeated terms. It selects up to 12 excerpts per month, each up to 240 characters long. English-language cues work best. Dates, source labels, anonymous thread numbers, counts and possible connections accompany the excerpts. Pattern masking can miss people, places and confidential information. Open `review.txt` privately. It lists every selected excerpt by ID, date, source and thread. Before approval, [drop any excerpts](#remove-excerpts) you want to keep private. Editing the list alone does not change what the model receives. The skill must wait for your approval. Never commit the output directory.
 
 The HTML, Markdown and print editions are private. The review list, evidence and story files remain in the same directory until you remove them. Share card creates a separate 1080 × 1350 PNG. The default contains a question or count, the topic, year and edition. If a suggested personal caption is available, you can opt in for that preview. Check it for sensitive details. Nothing posts automatically.
 
@@ -73,6 +83,33 @@ echo "$out/yearbook.html"
 ```
 
 Repeat `--source NAME` to limit inputs. Use `--exclude NAME` to skip a source. A custom location can be an individual history file or its expected root. An explicit source list replaces the defaults. Use a fresh private output folder each time. On Windows, use a folder under your private user profile.
+
+## Add an export
+
+- In [ChatGPT on the web](https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data), open your profile, choose **Settings → Data controls → Export data**, then confirm the request.
+- In [Claude on the web or desktop](https://support.claude.com/en/articles/9450526-export-your-claude-data), choose **Settings → Privacy → Export data**.
+
+Follow the email instructions to download your archive. Keep it private. Give the assistant the ZIP path or run this from `skills/yearbook`. Substitute your filenames and omit any unavailable source.
+
+```sh
+out=$(mktemp -d)
+python3 scripts/yearbook.py collect --source "chatgpt=$HOME/Downloads/chatgpt.zip" --source "claude-export=$HOME/Downloads/claude.zip" --out "$out"
+echo "$out/review.txt"
+```
+
+Collection and audit report how many months contain prompts. Add another source in a fresh collection for broader coverage, or continue with the months you have. Include all desired sources in the new command.
+
+Yearbook reads only recognised conversation JSON files inside the ZIP. It extracts nothing to disk. The ZIP reader skips entries over 256 MiB and limits total uncompressed conversation data to 1 GiB per archive. If you see `ExportSizeLimit`, supply the unpacked JSON directly. An archive with only HTML is unsupported.
+
+## Remove excerpts
+
+Read `review.txt` locally before approving a story. To remove entries, use the numbers beside them. For example, if you selected IDs 12 and 40, run the following from the skill folder.
+
+```sh
+python3 scripts/yearbook.py drop 12 40 --out "$out"
+```
+
+Check the refreshed list before approval. This removes the selected text and its linked references from the evidence. Remaining IDs and activity counts stay the same. Original chats are untouched. Run this before analysis or rendering. It cannot recall data already sent to a model.
 
 ## A model on your machine or network
 
@@ -107,12 +144,12 @@ You can read a mounted history or unpacked export using `--source "chatgpt=/Volu
 | gemini | CLI session JSON and JSONL with rewind handling | Fixtures |
 | pi | Session JSONL | Fixtures |
 | copilot | CLI session event JSONL | Fixtures |
-| chatgpt | Unpacked conversations.json or numbered JSON files | Fixtures |
-| claude-export | Unpacked conversations.json with chat_messages | Fixtures |
+| chatgpt | ZIP or unpacked conversations.json or numbered JSON files | Fixtures |
+| claude-export | ZIP or unpacked conversations.json with chat_messages | Fixtures |
 | gemini-export | English MyActivity.json entries beginning with Prompted | Fixtures |
 | messages | Explicit JSON or JSONL with user role, content and timestamp | Fixtures |
 
-To check unpacked exports without creating excerpts, run this from `skills/yearbook` with your own paths. Omit any source you do not have.
+To check ZIP or unpacked exports without creating excerpts, run this from `skills/yearbook` with your own paths. Omit any source you do not have.
 
 ```sh
 python3 scripts/yearbook.py audit --source "chatgpt=/path/to/chatgpt" --source "claude-export=/path/to/claude"
@@ -120,7 +157,7 @@ python3 scripts/yearbook.py audit --source "chatgpt=/path/to/chatgpt" --source "
 
 Check the date range, errors and undated records. A malformed message can leave a partial result. The export readers have only been tested on synthetic data.
 
-Unpacked exports and messages require explicit paths. Discovery can flag Cursor, Windsurf, Cowork and Aider locations without reading them. Supply a compatible export for those tools. Python 3.14 and newer include Zstandard. Earlier versions need the optional `zstandard` package for compressed sessions.
+Exports and messages require explicit paths. Discovery can flag Cursor, Windsurf, Cowork and Aider locations without reading them. Supply a compatible export for those tools. Python 3.14 and newer include Zstandard. Earlier versions need the optional `zstandard` package for compressed sessions.
 
 Codex skill discovery and Claude Code command expansion were checked in isolated installations. The local server adapter was tested with a simulated response. Model quality and support for other host versions vary.
 

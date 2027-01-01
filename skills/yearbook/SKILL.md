@@ -3,23 +3,25 @@ name: yearbook
 description: Create an illustrated annual retrospective across accessible AI conversation histories and exports. Use for Yearbook, a year in AI chats, or a private annual reflection.
 ---
 
-# Yearbook 1.0.0-rc.3
+# Yearbook 1.0.0-rc.4
 
 Run from this skill's directory with Python 3.10+. The invoking assistant is independent of history sources. Use the requested year or the previous year in January and the current year otherwise, in local time. Handle the whole review in one invocation.
 
+For a sample or demo request, run `python3 scripts/yearbook.py demo` and give the user the printed HTML link. Stop there without discovering sources or reading histories.
+
 ## Choose the scope
 
-Run `python3 scripts/yearbook.py discover`. Show available, skipped and unsupported sources. Warn that Claude Code CLI transcripts normally expire after 30 days. Offer unpacked exports via `--source chatgpt=PATH` or `--source claude-export=PATH`. Offer exclusions. For a custom source use repeated `--source NAME=PATH` flags. These replace the defaults, so include any desired default by name too. Use `--exclude NAME` to skip a source. Only use mounted shares and exports the user chooses. Never scan devices or access accounts, browsers or unrelated files.
+Run `python3 scripts/yearbook.py discover`. Show available, skipped and unsupported sources. Warn that Claude Code CLI transcripts normally expire after 30 days. Offer downloaded ZIPs or unpacked exports via `--source chatgpt=PATH` or `--source claude-export=PATH`. Offer exclusions. For a custom source use repeated `--source NAME=PATH` flags. These replace the defaults, so include any desired default by name too. Use `--exclude NAME` to skip a source. Only use mounted shares and exports the user chooses. Never scan devices or access accounts, browsers or unrelated files.
 
 Explain what leaves the machine before analysis. Counts run locally. A model can receive aggregate activity, anonymous thread numbers, source labels, dates, possible connections and up to 12 masked excerpts per month of up to 240 characters each. Names, places and confidential details can survive. Confirm scope and permission if the user has not already granted them. Offer counts only. Never send information to another model endpoint without explicit selection.
 
 ## Collect
 
-Create a fresh private directory outside any repository. Run `python3 scripts/yearbook.py collect --year YYYY --out DIR` with the selected source flags. For counts only, add `--counts-only`, never read the file and skip straight to render without a story. Report source dates, errors and exclusions from stdout before interpretation. Stop if no dated prompts are available. Gaps can reflect unavailable history.
+Create a fresh private directory outside any repository. Run `python3 scripts/yearbook.py collect --year YYYY --out DIR` with the selected source flags. For counts only, add `--counts-only`, never read the file and skip straight to render without a story. Show the coverage message, source dates, errors and exclusions from stdout before interpretation. For missing months, offer to add an export in a fresh collection or continue with the available months. Stop if no dated prompts are available. Gaps can reflect unavailable history.
 
 ## Pause for private review
 
-For a narrative, stop after collection. Give the user paths to DIR/review.txt and DIR/evidence.json. Ask them to read the plain list privately. To remove sensitive text, edit the matching text field by ID in evidence.json. Changes to review.txt alone do not change the evidence. Do not open, preview, print, summarise or transmit either file before the user explicitly confirms review of this collection and approves the intended recipient. Permission to collect does not cover this step. If they decline, offer a counts-only collection in a fresh directory. Do not inspect the original output.
+For a narrative, stop after collection. Give the user paths to DIR/review.txt and DIR/evidence.json. Ask them to read the plain list privately. If the user specifies IDs to remove, run `python3 scripts/yearbook.py drop 12 40 --out DIR` with their chosen IDs before any analysis. Ask them to check the refreshed list. If none remain, offer counts only. Changes to review.txt alone do not change the evidence. Do not open, preview, print, summarise or transmit either file before the user explicitly confirms review of this collection and approves the intended recipient. Permission to collect does not cover this step. If they decline, offer a counts-only collection in a fresh directory. Do not inspect the original output.
 
 ## Write the story
 

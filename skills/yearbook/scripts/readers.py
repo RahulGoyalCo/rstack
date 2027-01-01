@@ -4,6 +4,7 @@ import json
 import os
 import re
 import sqlite3
+import zipfile
 from contextlib import closing
 from datetime import datetime, timezone
 from hashlib import sha256
@@ -110,6 +111,62 @@ def extract(value):
         or isinstance(v, dict)
         and v.get("type") in ("text", "input_text", None)
     )
+
+
+def export_documents(path, report):
+    """Read only conversation JSON from an explicitly selected export, never extract."""
+    if path.suffix.lower() != ".zip":
+        yield from documents(path, report)
+        return
+    pattern = (
+        r"conversations(?:-\d+)?\.json"
+        if report["source"] == "chatgpt"
+        else r"conversations\.json"
+    )
+    with zipfile.ZipFile(path) as archive:
+        matches = 0
+        budget = 1024**3
+        for entry in archive.infolist():
+            parts = entry.filename.split("/")
+            if not re.fullmatch(pattern, parts[-1]):
+                continue
+            if "__MACOSX" in parts:
+                continue
+            if (
+                any(part in ("", ".", "..") for part in parts)
+                or "\\" in entry.filename
+                or ":" in entry.filename
+            ):
+                report["errors"] += 1
+                continue
+            matches += 1
+            if entry.file_size > min(budget, 256 * 1024**2):
+                report["errors"] += 1
+                report["last_error"] = "ExportSizeLimit"
+                continue
+            budget -= entry.file_size
+            try:
+                with archive.open(entry) as stream:
+                    chats = json.load(stream)
+                if not isinstance(chats, list):
+                    raise TypeError
+            except (
+                TypeError,
+                ValueError,
+                RuntimeError,
+                zipfile.BadZipFile,
+                OSError,
+                EOFError,
+                RecursionError,
+            ) as exc:
+                report["errors"] += 1
+                report["last_error"] = type(exc).__name__
+                continue
+            yield chats
+            del chats
+        if not matches:
+            report["errors"] += 1
+            report["last_error"] = "MissingConversationsJSON"
 
 
 def documents(path, report):
@@ -330,6 +387,14 @@ def gemini_rows(path, report):
 
 
 def rows(name, path, report):
+    if name in ("chatgpt", "claude-export"):
+        for chats in export_documents(path, report):
+            for chat in chats:
+                try:
+                    yield from export_rows(name, chat, report)
+                except (KeyError, TypeError, AttributeError):
+                    report["errors"] += 1
+        return
     if name == "gemini":
         yield from gemini_rows(path, report)
         return
@@ -364,12 +429,6 @@ def rows(name, path, report):
                     "title", ""
                 ).startswith("Prompted "):
                     yield m.get("titleUrl") or sid, m.get("time"), m["title"][9:]
-        elif name in ("chatgpt", "claude-export"):
-            for chat in item:
-                try:
-                    yield from export_rows(name, chat, report)
-                except (KeyError, TypeError, AttributeError):
-                    report["errors"] += 1
         elif name == "codex":
             p = item.get("payload") or {}
             kind = item.get("type")
